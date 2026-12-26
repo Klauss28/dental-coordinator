@@ -120,6 +120,10 @@ def test_pictures_are_recognised_by_content(db):
         ("-5", None),
         ("1.2.3", None),
         ("99999999", None),
+        ("0.500", None),
+        ("0.001", None),
+        ("0,50", 50),
+        ("²", None),
     ],
 )
 def test_reading_amounts(text, cents):

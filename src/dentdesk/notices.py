@@ -103,8 +103,8 @@ PRIVACY = {
         (
             "Dove e per quanto tempo",
             "La clinica è in Albania, fuori dall'Unione europea. Se una richiesta non diventa "
-            "una cura, la clinica la cancella {months} mesi dopo il tuo ultimo messaggio. La cartella di una cura si conserva "
-            "per il tempo richiesto dalla legge.",
+            "una cura, la clinica la cancella {months} mesi dopo il tuo ultimo messaggio. "
+            "La cartella di una cura si conserva per il tempo richiesto dalla legge.",
         ),
         (
             "I tuoi diritti",
@@ -149,8 +149,8 @@ PRIVACY = {
         (
             "Où et combien de temps",
             "La clinique est en Albanie, hors de l'Union européenne. La clinique supprime "
-            "une demande sans suite {months} mois après votre dernier message. Le dossier d'un traitement est conservé le temps "
-            "exigé par la loi.",
+            "une demande sans suite {months} mois après votre dernier message. "
+            "Le dossier d'un traitement est conservé le temps exigé par la loi.",
         ),
         (
             "Vos droits",
@@ -193,8 +193,8 @@ PRIVACY = {
         (
             "Where and for how long",
             "The clinic is in Albania, outside the European Union. If a request does not become "
-            "a treatment, the clinic deletes it {months} months after your last message. The record of a treatment is kept as "
-            "long as the law requires.",
+            "a treatment, the clinic deletes it {months} months after your last message. "
+            "The record of a treatment is kept as long as the law requires.",
         ),
         (
             "Your rights",
