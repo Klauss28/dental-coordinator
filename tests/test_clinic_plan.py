@@ -400,9 +400,26 @@ def test_the_plan_warns_when_the_quote_ends_before_the_trip(db, sign_in):
                 config.stamp(),
             ),
         )
-    desk, warning = sign_in("desk.tirana"), "before this trip is over"
+    desk, warning = sign_in("desk.tirana"), "before the trip and the visits are over"
     assert warning not in desk.get(f"/cases/{case['id']}").text
     add(db, case, "2027-02-10")
     assert warning not in desk.get(f"/cases/{case['id']}").text
     add(db, case, "2027-02-11")
     assert warning in desk.get(f"/cases/{case['id']}").text
+
+
+def test_a_draft_quote_follows_a_trip_saved_later(db, sign_in):
+    case = make_case(db)
+    desk, base = sign_in("desk.tirana"), f"/cases/{case['id']}"
+    desk.post(f"{base}/quote/start")
+    trip = {"arrive_on": "2027-10-04", "leave_on": "2027-10-11"}
+    assert desk.post(f"{base}/trip", data=trip).status_code == 303
+    quote = db.execute("SELECT * FROM quotes").fetchone()
+    assert (quote["status"], quote["valid_until"]) == ("draft", "2027-10-11")
+    with db:
+        db.execute("UPDATE quotes SET valid_until = '2027-09-01'")  # the dentist's own choice
+    page = desk.get(base).text.split('id="quote"')[1].split("</section>")[0]
+    assert "Check the date before you approve it" in page
+    earlier = {"arrive_on": "2027-08-01", "leave_on": "2027-08-05"}
+    assert desk.post(f"{base}/trip", data=earlier).status_code == 303
+    assert db.execute("SELECT valid_until FROM quotes").fetchone()[0] == "2027-09-01"

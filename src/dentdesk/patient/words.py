@@ -377,7 +377,14 @@ _NO_DOUBT = (
 # asks for the price: "Sì, ma non ho ancora la radiografia", "yes, but how much is it".
 _BUT = re.compile(
     r" (?:but|however|ma|pero|mais|only|just|solo|soltanto|solamente|seulement|uniquement"
-    r"|as long as|provided|purche|if|se|tant que|pourvu) (.*)"
+    r"|as long as|provided|purche|if|se|tant que|pourvu|unless|except|tranne|eccetto|sauf|until"
+    r"|finche|a moins|si (?:vous|c|ce|tout|toutes|je|j|on|mes|les|rien|personne|ca|cela)"
+    r"|prima (?:voglio|vorrei|devo|mi|di)|d abord|before|avant|first i) (.*)"
+)
+# Wishes about what happens to the data are more than a yes: a person should read them.
+_DATA_WISH = re.compile(
+    r" (?:gard|conserv|cancell|elimin|supprim|effac|delet|eras|remov|stor|keep|kept|shar"
+    r"|condivi|partag|transmet|trasmett|divulg|vend|sell)\w*"
 )
 _HARMLESS = re.compile(
     r"(?:(?:non (?:ho|abbiamo)|je n ai|on n a|nous n avons|i (?:don t|dont|do not) have"
@@ -422,6 +429,8 @@ def says_yes(text: str) -> bool:
         return False
     condition = _BUT.search(padded)
     if condition and not _HARMLESS.match(condition[1]):
+        return False
+    if _DATA_WISH.search(padded):
         return False
     clauses = [part for part in _clauses(text) if normalise(part) not in {"", *_NO_DOUBT}]
     while clauses and set(normalise(clauses[0]).split()) <= _GREETINGS:

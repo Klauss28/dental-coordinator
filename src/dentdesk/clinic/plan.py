@@ -190,6 +190,12 @@ def set_trip(db: sqlite3.Connection, case: sqlite3.Row, arrive: str, leave: str)
         "UPDATE cases SET arrive_on = ?, leave_on = ? WHERE id = ? AND clinic_id = ?",
         (*new, case["id"], case["clinic_id"]),
     )
+    if new[1]:  # a quote that is still a draft covers the trip; the dentist sees and approves it
+        db.execute(
+            "UPDATE quotes SET valid_until = ? "
+            "WHERE case_id = ? AND status = 'draft' AND valid_until < ?",
+            (new[1], case["id"], new[1]),
+        )
     _changed(db, case["id"], case["clinic_id"])
     return True
 
@@ -438,7 +444,8 @@ def panel(db: sqlite3.Connection, case: sqlite3.Row) -> dict:
     ).fetchone()
     ends = max([case["leave_on"] or "", *(visit["day"] for visit in visits)])
     quote = db.execute(
-        "SELECT valid_until FROM quotes WHERE case_id = ? AND status = 'approved'", (case["id"],)
+        "SELECT valid_until, status FROM quotes WHERE case_id = ? ORDER BY version DESC LIMIT 1",
+        (case["id"],),
     ).fetchone()
     until = quote["valid_until"] if quote else None
     stale = False
@@ -447,6 +454,7 @@ def panel(db: sqlite3.Connection, case: sqlite3.Row) -> dict:
     return {
         "case_id": case["id"],
         "quote_ends": until if until and until < ends else None,
+        "quote_is_draft": quote is not None and quote["status"] == "draft",
         "arrive_on": case["arrive_on"] or "",
         "leave_on": case["leave_on"] or "",
         "travel_text": case["travel_text"],

@@ -15,6 +15,10 @@
       {% else %}<span class="tag good">Approved and sent</span>{% if q.approver %} by {{ q.approver.name }}{% endif %}{% endif %}
     </p>
 
+    {% if plan is defined and plan.quote_ends %}
+    <p class="note warn">This quote is valid until {{ plan.quote_ends|day }}, before the trip and the visits are over. {% if plan.quote_is_draft %}Check the date before you approve it.{% else %}If the price still holds, make a new version with a later date.{% endif %}</p>
+    {% endif %}
+
     {% if cur.status == "draft" %}
       {% if q.no_number %}
       <p class="note warn">The patient gave no number for: {{ q.no_number|join(", ") }}. The quantity is 1. Check it with the patient.</p>
