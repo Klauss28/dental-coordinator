@@ -393,6 +393,16 @@ def test_a_no_to_something_else_does_not_quiet_the_alarm(text):
         "ok what is this",
         "sì, anzi no",
         "ok, ma non ora",
+        "yes but do not use my data",
+        "ok but without my data",
+        "oui mais sans mes données",
+        "sì ma senza dati sulla salute",
+        "yes but why",
+        "oui mais pourquoi",
+        "sì ma perché",
+        "yes but what for",
+        "ok, never",
+        "sì, solo se restano in clinica",
         "grazie",
     ],
 )
@@ -403,7 +413,12 @@ def test_a_doubt_is_no_yes(text):
 @pytest.mark.parametrize(
     "text",
     ["Buongiorno, sì", "Merci, oui", "per me va bene", "c'est ok", "mi va bene", "Certo che sì"]
-    + ["Sì, ma non ho ancora la radiografia", "Oui, je n'ai pas la radio", "yes how much is it"],
+    + [
+        "Sì, ma non ho ancora la radiografia",
+        "Oui, je n'ai pas la radio",
+        "yes how much is it",
+        "Oui, je viens en mai",
+    ],
 )
 def test_a_yes_after_a_greeting_counts(text):
     assert words.says_yes(text)

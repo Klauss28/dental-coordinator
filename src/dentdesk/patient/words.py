@@ -361,6 +361,11 @@ _DOUBT = (
     "je sais pas", "je vais reflechir", "on verra", "maybe", "perhaps", "not sure", "i don t know",
     "i dont know", "dunno", "let me think", "not yet", "non ancora", "pas encore", "not ok",
     "non ora", "non adesso", "pas maintenant", "not now",
+    # A condition, a refusal of the data, or a "why?" first.
+    "senza", "sans", "without", "never", "jamais", "why", "perche", "pourquoi", "what for",
+    "not use", "don t use", "dont use", "not share", "don t share", "non usate", "non usare",
+    "non condividere", "non condividete", "n utilisez pas", "ne partagez pas", "solo se",
+    "only if", "seulement si", "a condition", "a condizione", "a patto",
 )  # fmt: skip
 _NOT_WORDS = _NEGATIONS | {
     "ne", "n", "won", "wouldn", "couldn", "shouldn", "ain", "wont", "cant", "nicht", "nein",

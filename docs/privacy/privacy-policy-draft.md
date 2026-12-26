@@ -95,7 +95,8 @@ What the first version already does is in the [design](../design/first-version/R
 8. A plan for a data breach: who decides, who writes to the Commissioner within 72 hours.
 9. Deleting old entries of the activity list after the retention time. Today the clinic sees which patients are past it and deletes them by hand; the activity list keeps case numbers and staff names without an end.
 10. A WhatsApp message that could not be stored is asked for again. Today the app says "received" to WhatsApp first and stores it right after, so a full disk or a locked database would lose it.
-11. For each outside service (Meta, hosting, a language model, Google): a contract, the country, and an entry in this policy.
+11. The consent check looked at again: today fixed word rules read a "yes" in the chat, and ask again when in doubt. A button with the exact consent text would be stronger proof.
+12. For each outside service (Meta, hosting, a language model, Google): a contract, the country, and an entry in this policy.
 
 ## Part 3. Sources and open points for the lawyer
 
