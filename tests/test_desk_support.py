@@ -3,18 +3,10 @@
 import re
 import sqlite3
 
-import pytest
-
-from dentdesk import auth, config, outbox
+from dentdesk import config, outbox
 from dentdesk.patient import links
 
 LINK = "http://127.0.0.1:8050/u/DEMO-TOKEN"
-
-
-@pytest.fixture(autouse=True)
-def quick_passwords(monkeypatch):
-    """Cheaper password hashing, so the suite takes seconds. Import this into a test module."""
-    monkeypatch.setitem(auth._SCRYPT, "n", 2**4)
 
 
 def seen_of(html: str) -> str:

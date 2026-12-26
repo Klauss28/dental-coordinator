@@ -14,7 +14,6 @@ from test_desk_support import (
     draft,
     fake_links,
     patient_writes,
-    quick_passwords,  # noqa: F401
     seen_of,
 )
 
@@ -276,7 +275,9 @@ def test_wishes_can_be_added_changed_and_removed(db, sign_in):
 def test_start_a_quote_shows_only_without_a_quote(db, sign_in, monkeypatch):
     case = make_case(db)
     seen_calls = []
-    monkeypatch.setattr(quotes, "draft_from_wishes", lambda db, case: seen_calls.append(case["id"]))
+    monkeypatch.setattr(
+        quotes, "draft_from_wishes", lambda db, case: seen_calls.append(case["id"]) or 1
+    )
     browser = sign_in("dentist.tirana")
     assert "Start a quote" in page_of(browser, case).text
     assert browser.post(f"/cases/{case['id']}/quote/start").status_code == 303

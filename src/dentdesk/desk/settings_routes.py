@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.exceptions import HTTPException
 
 from .. import audit, auth, cases
+from ..clinic import reminders
 from ..db import get_db
 from ..web.render import page
 from .patient_data import past_retention
@@ -126,6 +127,7 @@ def add_rule(
                VALUES (?, ?, ?, ?, ?)""",
             (user.clinic_id, *fields),
         )
+        reminders.recalculate_clinic(db, user.clinic_id)
         audit.record(db, user.clinic_id, user.id, "settings")
     return RedirectResponse("/settings?done=saved#aftercare", status_code=303)
 
@@ -174,6 +176,7 @@ def change_rule(
                     request, db, user, "This rule was used already. Switch it off instead.", 409
                 )
             db.execute("DELETE FROM aftercare_rules WHERE id = ?", (rule_id,))
+        reminders.recalculate_clinic(db, user.clinic_id)
         audit.record(db, user.clinic_id, user.id, "settings")
     return RedirectResponse("/settings?done=saved#aftercare", status_code=303)
 

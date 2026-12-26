@@ -6,7 +6,7 @@ import zipfile
 
 from conftest import JPEG, PNG, make_case, price_id, user
 from dentdesk import audit, cases, config, outbox, storage
-from test_desk_support import activity, draft, patient_writes, quick_passwords  # noqa: F401
+from test_desk_support import activity, draft, patient_writes
 
 NAME, PHONE, SECRET = "Demo Zorba Unico", "390000099999", "frase segreta unica del paziente"
 

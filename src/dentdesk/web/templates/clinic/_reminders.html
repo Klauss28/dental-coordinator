@@ -1,1 +1,25 @@
-{# To be built. #}
+<section class="card" id="reminders">
+  <h2>Aftercare</h2>
+  {% if aftercare.reminders %}
+  <ul class="visit-list">
+    {% for r in aftercare.reminders %}
+    <li>
+      <p><strong>{{ r.due_on|day }}</strong>
+        <span class="tag {{ 'good' if r.status == 'sent' else 'warn' if r.status in ('waiting', 'drafted') else '' }}">{{ r.state }}</span>
+        <span class="soft">{{ r.days_after }} days after the last visit</span></p>
+      <p class="soft">{{ r.preview }}</p>
+      {% if r.status == "waiting" %}
+      <form method="post" action="/cases/{{ case.id }}/reminders/{{ r.id }}/skip">
+        <button class="plain small" type="submit">Skip this reminder</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="soft">On its day a reminder becomes a draft. A person approves it before it goes out.</p>
+  {% elif aftercare.has_visits %}
+  <p>No reminder is set. The clinic's aftercare rules (in the settings) decide which ones come.</p>
+  {% else %}
+  <p>No reminders yet. They are planned as soon as the last visit is entered.</p>
+  {% endif %}
+</section>

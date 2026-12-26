@@ -4,7 +4,7 @@ import pytest
 
 from conftest import make_case, user
 from dentdesk import audit
-from test_desk_support import activity, quick_passwords  # noqa: F401
+from test_desk_support import activity
 
 GOOD = {
     "auto_prices": "on",

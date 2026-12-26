@@ -36,7 +36,7 @@
 
 <section class="card" id="aftercare" aria-labelledby="after-h">
   <h2 id="after-h">Aftercare messages</h2>
-  <p class="soft">After the last visit, a draft with this text is made on the day. A person approves it before it goes out. A change does not touch reminders that are already made.</p>
+  <p class="soft">After the last visit, a draft with this text is made on the day. A person approves it before it goes out. A change also moves the reminders that still wait. Sent ones stay.</p>
   {% for rule in rules %}
   {% set mine = form.get("rule") == rule.id %}
   <div class="rule">

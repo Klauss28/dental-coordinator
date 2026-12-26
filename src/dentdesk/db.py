@@ -314,6 +314,11 @@ BEGIN SELECT RAISE(ABORT, 'an approved quote cannot change'); END;
 CREATE TRIGGER IF NOT EXISTS quote_line_add_needs_draft BEFORE INSERT ON quote_lines
 WHEN (SELECT status FROM quotes WHERE id = NEW.quote_id) != 'draft'
 BEGIN SELECT RAISE(ABORT, 'an approved quote cannot change'); END;
+
+-- Deleting a whole case still works: the quote is gone before its lines, so nothing matches.
+CREATE TRIGGER IF NOT EXISTS quote_line_removal_needs_draft BEFORE DELETE ON quote_lines
+WHEN (SELECT status FROM quotes WHERE id = OLD.quote_id) != 'draft'
+BEGIN SELECT RAISE(ABORT, 'an approved quote cannot change'); END;
 """
 
 

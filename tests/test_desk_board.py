@@ -2,7 +2,7 @@
 
 from conftest import make_case, price_id
 from dentdesk import cases
-from test_desk_support import draft, patient_writes, quick_passwords  # noqa: F401
+from test_desk_support import draft, patient_writes
 
 
 def test_cards_show_what_matters(db, sign_in):

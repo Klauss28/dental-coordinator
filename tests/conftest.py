@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from dentdesk import cases, config, demo
+from dentdesk import auth, cases, config, demo
 from dentdesk.app import create_app
 from dentdesk.db import connect
 
@@ -30,6 +30,7 @@ def clean_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("DENTDESK_DB", str(tmp_path / "test.db"))
     monkeypatch.setenv("DENTDESK_FILES", str(tmp_path / "files"))
     monkeypatch.setenv("DENTDESK_TODAY", "2026-12-28")
+    monkeypatch.setitem(auth._SCRYPT, "n", 2**4)  # cheap passwords keep the suite quick
 
 
 @pytest.fixture

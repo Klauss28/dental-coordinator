@@ -75,3 +75,10 @@ form.inline { display:inline; }
 fieldset.choice { border:0; padding:0; margin:.6rem 0 0; } fieldset.choice legend { font-weight:600; padding:0; }
 .narrow-wide { max-width:40rem; }
 .waitrow a { display:inline-block; padding:.35rem 0; }
+/* clinic */
+.plain-list { margin:.25rem 0; padding-left:1.25rem; }
+input.qty { max-width:5rem; } input.money { max-width:8rem; }
+code { overflow-wrap:anywhere; }
+.visit-list { list-style:none; margin:0; padding:0; } .visit-list > li { padding:.6rem 0; border-bottom:1px solid var(--line); } .visit-list > li:last-child { border-bottom:0; } .visit-list p { margin:.2rem 0; }
+.agenda { list-style:none; margin:0; padding:0; } .agenda li { display:flex; gap:.9rem; padding:.55rem 0; border-bottom:1px solid var(--line); } .agenda li:last-child { border-bottom:0; } .agenda .when { flex:none; min-width:6.5rem; font-variant-numeric:tabular-nums; font-weight:600; }
+details.card summary { cursor:pointer; font-weight:600; }

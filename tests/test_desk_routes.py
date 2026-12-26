@@ -8,7 +8,7 @@ from fastapi.routing import APIRoute
 from conftest import JPEG, make_case
 from dentdesk import app as app_module
 from dentdesk import cases, storage
-from test_desk_support import draft, fake_links, quick_passwords  # noqa: F401
+from test_desk_support import draft, fake_links
 
 FORM = {
     "seen": "1", "text": "x", "action": "approve", "name": "Changed", "language": "en",
