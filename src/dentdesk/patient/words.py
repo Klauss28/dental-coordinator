@@ -241,14 +241,16 @@ _ALARM_ALWAYS = (
     "intollerabile", "atroce", "lancinante", "pronto soccorso", "j en peux plus",
     "insupportable", "horrible douleur", "unbearable", "excruciating", "can t sleep", "cant sleep",
     "emergency", "ambulance", "ambulanza", "urgence", "emergenza", "emergencia",
-    "arrete pas", "arretent pas", "cesse pas", "cessent pas",
+    "rage de dents", "rage de dent", "killing me", "arrete pas", "arretent pas",
+    "cesse pas", "cessent pas",
 )  # fmt: skip
 _ALARM_EXACT = {
     "pus", "sang", "blood", "pain", "pains", "painful", "ache", "aches", "aching", "hurt",
     "hurts", "hurting", "fell", "fallen", "broke", "broken", "chipped", "cracked", "botta",
     "colpo", "rotto", "rotta", "casse", "cassee", "chute", "choc", "abces", "douleur",
     "douleurs", "urgent", "urgente", "urgenza", "urgentemente", "hospital", "ospedale",
-    "hopital", "pronto",
+    "hopital", "pronto", "toothache", "toothaches", "headache", "earache", "agony", "agonia",
+    "agonie", "malissimo", "impazzire",
 }  # fmt: skip
 _ALARM_STEMS = (
     "dolor", "sangu", "emorragi", "saign", "bleed", "gonfi", "gonfl", "enfl", "swell", "swol",
@@ -268,9 +270,15 @@ def _clauses(text: str) -> list[str]:
     return [part for part in _CLAUSE_BREAK.split(text[:4000]) if part and part.strip()]
 
 
+# "I can't breathe" is the emergency itself, so a "no" never quiets these.
+_NEVER_DENIED = ("respir", "breath", "soffoc", "etouff", "chok", "svenu", "svenim", "evanou")
+
+
 def _denied(tokens: list[str], index: int, hits: set[int]) -> bool:
     """A "no" shortly before the word, with nothing but small words or other alarm words between
     them: "non ho dolore", "no pain or swelling"."""
+    if tokens[index].startswith(_NEVER_DENIED):
+        return False
     for place in range(index - 1, max(-1, index - 7), -1):
         if tokens[place] in _NEGATIONS:
             return True
@@ -352,6 +360,7 @@ _DOUBT = (
     "ci penso", "devo pensarci", "vediamo", "peut etre", "pas sur", "pas sure", "je ne sais pas",
     "je sais pas", "je vais reflechir", "on verra", "maybe", "perhaps", "not sure", "i don t know",
     "i dont know", "dunno", "let me think", "not yet", "non ancora", "pas encore", "not ok",
+    "non ora", "non adesso", "pas maintenant", "not now",
 )  # fmt: skip
 _NOT_WORDS = _NEGATIONS | {
     "ne", "n", "won", "wouldn", "couldn", "shouldn", "ain", "wont", "cant", "nicht", "nein",
@@ -360,6 +369,16 @@ _GREETINGS = {
     "buongiorno", "buonasera", "buon", "giorno", "ciao", "salve", "grazie", "mille", "bonjour",
     "bonsoir", "salut", "merci", "beaucoup", "hello", "hi", "hey", "good", "morning", "evening",
     "thanks", "thank", "you", "dottore", "docteur", "doctor", "a", "tutti",
+}  # fmt: skip
+_BARE_NO = {"no", "non", "not", "pas", "nope", "nein"}
+_CLEAR_YES = {
+    "si", "oui", "yes", "yep", "yeah", "accetto", "acconsento", "consento", "autorizzo", "sono",
+    "j", "je", "i",
+}  # fmt: skip
+_QUESTION_WORDS = {
+    "what", "why", "who", "how", "which", "where", "when", "cosa", "perche", "chi", "quale",
+    "quali", "quanto", "come", "dove", "quando", "quoi", "pourquoi", "qui", "quel", "quelle",
+    "comment", "combien", "ou", "quand",
 }  # fmt: skip
 _BEFORE_YES = (
     "per me", "a me", "mi", "tutto", "direi di", "certo che", "ma", "pour moi", "c est", "moi",
@@ -386,6 +405,8 @@ def says_yes(text: str) -> bool:
         denied = denied.replace(f" {phrase} ", " ")
     if set(denied.split()) & _NOT_WORDS:
         return False
+    if any(normalise(later).split()[-1] in _BARE_NO for later in clauses[1:]):
+        return False  # "oui mais non", "ok, I guess not"
     if f"{clauses[0].strip()}?" in re.sub(r"\s+\?", "?", text) and len(first.split()) <= 3:
         return False  # "ok?" asks, it does not answer
     if re.match(r"\s*sì\b", clauses[0].lower()):  # the accent makes it Italian, not French "si"
@@ -396,6 +417,8 @@ def says_yes(text: str) -> bool:
             break
     if first == "si":
         return True
+    if first.split()[0] not in _CLEAR_YES and set(first.split()) & _QUESTION_WORDS:
+        return False  # "ok what is this"
     return any(
         first == phrase or first.startswith(f"{phrase} ")
         for phrase in _YES_PHRASES

@@ -18,7 +18,7 @@
     </fieldset>
     <p class="soft">The link is the safer choice: the Albanian data protection regulator's guideline says that apps such as WhatsApp must not be used to pass on health data.</p>
     <label for="email">Email for privacy requests</label>
-    <input id="email" name="email" type="email" value="{{ form.get('email', clinic.email) }}" maxlength="200">
+    <input id="email" name="email" required type="email" value="{{ form.get('email', clinic.email) }}" maxlength="200">
     <label for="months">Keep a patient's data for this many months after the last contact</label>
     <input id="months" name="retention_months" inputmode="numeric" value="{{ form.get('retention_months', clinic.retention_months) }}" maxlength="3">
     <div class="actions"><button type="submit">Save settings</button></div>
