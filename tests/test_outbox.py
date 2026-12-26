@@ -187,3 +187,19 @@ def test_only_a_dentist_of_the_clinic_approves_prices(db):
             db.execute(
                 "UPDATE prices SET approved_by = ? WHERE id = ?", (user(db, username).id, entry)
             )
+
+
+def test_a_text_that_is_too_long_is_refused_not_cut(db, sign_in):
+    case = make_case(db)
+    desk = sign_in("desk.tirana")
+    seen = db.execute("SELECT MAX(id) FROM messages").fetchone()[0]
+    answer = desk.post(f"/cases/{case['id']}/write", data={"text": "A" * 4001, "seen": seen})
+    assert answer.status_code == 409 and "4001 characters" in answer.text
+    with db:
+        draft = outbox.add_draft(db, case, "B" * 4000)
+    answer = desk.post(
+        f"/cases/{case['id']}/drafts/{draft}",
+        data={"action": "approve", "text": "B" * 4500, "seen": seen},
+    )
+    assert answer.status_code == 409
+    assert db.execute("SELECT COUNT(*) FROM deliveries").fetchone()[0] == 0

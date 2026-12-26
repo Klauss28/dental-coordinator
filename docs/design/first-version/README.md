@@ -95,7 +95,7 @@ The full draft is in [docs/privacy](../../privacy/privacy-policy-draft.md). What
 | SEC-6 | Passwords are stored with scrypt; sessions are random, stored as a hash, end after 12 hours or on sign-out; five wrong passwords lock the name for 15 minutes | tests |
 | SEC-7 | Changing requests need a same-origin `Origin`; foreign `Host` headers are refused; pages carry a strict content policy | tests |
 | SEC-8 | The webhook checks WhatsApp's signature over the raw body, refuses everything when no secret is set, and ignores a repeated message | tests |
-| SEC-9 | The upload link is random, stored as a hash, ends after 14 days, can be withdrawn, takes a limited number of files, and shows nothing from the case | tests |
+| SEC-9 | The upload link is random; the list of links keeps only a hash, and the address itself stands only in the message to the patient. It ends after 14 days, can be withdrawn, takes a limited number of files, and shows nothing from the case | tests |
 | SEC-10 | One patient's data can be exported as a ZIP and deleted for good, files and calendar entries included | tests |
 | SEC-11 | Who opened, approved, exported or deleted what is recorded, without names or message text | tests |
 | SEC-12 | No patient text, name, phone or link in logs. The calendar gets a case number, never a name or a treatment | tests, review |

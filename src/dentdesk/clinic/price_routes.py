@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .. import auth, cases
 from ..auth import User
-from ..db import get_db
+from ..db import begin, get_db
 from ..notices import UNITS
 from ..web.render import page
 from . import prices
@@ -38,7 +38,7 @@ def _list(
     summary = None
     query = request.query_params
     if query.get("done") == "imported" and all(
-        query.get(k, "").isdigit() for k in ("added", "changed", "same")
+        query.get(k, "").isdecimal() for k in ("added", "changed", "same")
     ):
         summary = (
             f"{int(query['added'])} added, {int(query['changed'])} changed, "
@@ -97,6 +97,7 @@ def upload(
         return _list(request, db, user, status=400, import_errors=problems)
     try:
         with db:
+            begin(db)
             result = prices.import_rows(db, user, rows)
     except prices.Refused as error:
         return _list(request, db, user, status=409, error=str(error))
@@ -141,10 +142,11 @@ def approve_all(
     pairs = []
     for item in seen:
         left, _, right = item.partition(":")
-        if left.isdigit() and right.isdigit():
+        if left.isdecimal() and right.isdecimal():
             pairs.append((int(left), int(right)))
     try:
         with db:
+            begin(db)
             prices.approve_many(db, user, pairs)
     except prices.Refused as error:
         return _list(request, db, user, status=409, error=str(error))
@@ -262,6 +264,7 @@ def _save(request: Request, db, user: User, form: dict, row: sqlite3.Row | None)
         return _form_page(request, user, form, row, checked.problems, status=400)
     try:
         with db:
+            begin(db)
             if row is None:
                 prices.create(db, user, checked.entry)
             else:
@@ -282,6 +285,7 @@ def approve(
     prices.get(db, user.clinic_id, price_id)
     try:
         with db:
+            begin(db)
             prices.approve(db, user, price_id, revision)
     except prices.Refused as error:
         return _list(request, db, user, status=409, error=str(error))
@@ -293,6 +297,7 @@ def archive(
     price_id: int, user: User = Depends(auth.current_user), db=Depends(get_db)
 ) -> RedirectResponse:
     with db:
+        begin(db)
         prices.archive(db, user, price_id, True)
     return RedirectResponse("/prices?done=saved", status_code=303)
 
@@ -302,5 +307,6 @@ def restore(
     price_id: int, user: User = Depends(auth.current_user), db=Depends(get_db)
 ) -> RedirectResponse:
     with db:
+        begin(db)
         prices.archive(db, user, price_id, False)
     return RedirectResponse("/prices?done=saved", status_code=303)

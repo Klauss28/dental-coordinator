@@ -192,7 +192,7 @@
     <form method="post" action="/cases/{{ case.id }}/link/make"><button class="plain small" type="submit">Make a new link</button></form>
     {% if link %}<form method="post" action="/cases/{{ case.id }}/link/withdraw"><button class="danger small" type="submit">Withdraw</button></form>{% endif %}
   </div>
-  <p class="soft">A new link goes into a draft that you approve before the patient gets it.</p>
+  <p class="soft">A new link goes into a draft that you approve before the patient gets it. The old link stops working at once.</p>
 
   <h3>The patient's data</h3>
   <div class="actions">

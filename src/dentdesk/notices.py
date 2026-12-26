@@ -43,7 +43,8 @@ def privacy_url(clinic: sqlite3.Row, case: sqlite3.Row) -> str:
     return f"{config.base_url()}/privacy/{clinic['slug']}?lang={case['language']}"
 
 
-# The page /privacy/<clinic>. {clinic}, {city}, {email} and {months} are filled in.
+# The page /privacy/<clinic>. {clinic}, {city}, {email}, {months} and {xray} are
+# filled in; {xray} is the sentence for the way the clinic asks for X-rays.
 PRIVACY_TITLE = {
     "it": "Informativa sulla privacy",
     "fr": "Politique de confidentialité",
@@ -54,6 +55,22 @@ PRIVACY_DRAFT = {
     "fr": "Projet : un avocat doit encore le vérifier. Cette version n'utilise que des données "
     "fictives.",
     "en": "Draft: a lawyer still has to check it. This version uses made-up data only.",
+}
+PRIVACY_XRAY = {
+    "it": {
+        "link": "Per le radiografie usa il link privato che ti mandiamo: non passa da WhatsApp.",
+        "chat": "Anche le radiografie che mandi nella chat passano da WhatsApp.",
+    },
+    "fr": {
+        "link": "Pour les radiographies, utilisez le lien privé que nous vous envoyons : il ne "
+        "passe pas par WhatsApp.",
+        "chat": "Les radiographies que vous envoyez dans la conversation passent aussi par "
+        "WhatsApp.",
+    },
+    "en": {
+        "link": "For X-rays, use the private link we send you: it does not go through WhatsApp.",
+        "chat": "X-rays that you send in the chat go through WhatsApp too.",
+    },
 }
 PRIVACY = {
     "it": [
@@ -81,13 +98,12 @@ PRIVACY = {
         (
             "Chi li vede",
             "Il personale della clinica, tenuto al segreto professionale, e chi gestisce il "
-            "programma per conto della clinica. La chat passa da WhatsApp (Meta). Per le "
-            "radiografie usa il link privato che ti mandiamo: non passa da WhatsApp.",
+            "programma per conto della clinica. La chat passa da WhatsApp (Meta). {xray}",
         ),
         (
             "Dove e per quanto tempo",
-            "La clinica è in Albania, fuori dall'Unione europea. Una richiesta che non diventa "
-            "una cura viene cancellata dopo {months} mesi. La cartella di una cura si conserva "
+            "La clinica è in Albania, fuori dall'Unione europea. Se una richiesta non diventa "
+            "una cura, la clinica la cancella {months} mesi dopo il tuo ultimo messaggio. La cartella di una cura si conserva "
             "per il tempo richiesto dalla legge.",
         ),
         (
@@ -128,14 +144,12 @@ PRIVACY = {
         (
             "Qui les voit",
             "Le personnel de la clinique, tenu au secret professionnel, et le prestataire qui "
-            "gère le logiciel pour la clinique. La conversation passe par WhatsApp (Meta). Pour "
-            "les radiographies, utilisez le lien privé que nous vous envoyons : il ne passe pas "
-            "par WhatsApp.",
+            "gère le logiciel pour la clinique. La conversation passe par WhatsApp (Meta). {xray}",
         ),
         (
             "Où et combien de temps",
-            "La clinique est en Albanie, hors de l'Union européenne. Une demande sans suite est "
-            "supprimée après {months} mois. Le dossier d'un traitement est conservé le temps "
+            "La clinique est en Albanie, hors de l'Union européenne. La clinique supprime "
+            "une demande sans suite {months} mois après votre dernier message. Le dossier d'un traitement est conservé le temps "
             "exigé par la loi.",
         ),
         (
@@ -174,13 +188,12 @@ PRIVACY = {
         (
             "Who sees it",
             "The clinic's staff, bound by professional secrecy, and the company that runs the "
-            "software for the clinic. The chat goes through WhatsApp (Meta). For X-rays, use the "
-            "private link we send you: it does not go through WhatsApp.",
+            "software for the clinic. The chat goes through WhatsApp (Meta). {xray}",
         ),
         (
             "Where and for how long",
-            "The clinic is in Albania, outside the European Union. A request that does not become "
-            "a treatment is deleted after {months} months. The record of a treatment is kept as "
+            "The clinic is in Albania, outside the European Union. If a request does not become "
+            "a treatment, the clinic deletes it {months} months after your last message. The record of a treatment is kept as "
             "long as the law requires.",
         ),
         (

@@ -140,6 +140,7 @@ def privacy(request: Request, slug: str, lang: str = "", db: sqlite3.Connection 
         "city": clinic["city"],
         "email": clinic["email"],
         "months": clinic["retention_months"],
+        "xray": notices.PRIVACY_XRAY[lang][clinic["xray_by"]],
     }
     sections = [(head, text.format(**values)) for head, text in notices.PRIVACY[lang]]
     return page(
@@ -198,7 +199,7 @@ def upload_page(request: Request, token: str, db: sqlite3.Connection = Depends(g
 async def _bounded_form(request: Request):
     """The form, read with a hard limit on the whole body whatever the headers say."""
     declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+    if declared.isdecimal() and int(declared) > MAX_BODY_BYTES:
         return "too_big"
     spool = tempfile.SpooledTemporaryFile(max_size=1024 * 1024)  # noqa: SIM115
     try:

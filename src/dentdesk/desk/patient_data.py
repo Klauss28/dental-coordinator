@@ -13,9 +13,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 
 from .. import audit, auth, cases, config, storage
 from ..clinic import plan
-from ..db import get_db
+from ..db import begin, get_db
 from ..web.render import page
-from .common import begin, parse_time, patient_label
+from .common import parse_time, patient_label
 from .file_routes import SUFFIX
 
 router = APIRouter()

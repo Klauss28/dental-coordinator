@@ -65,14 +65,14 @@ _MAX_PHRASE_WORDS = 8
 
 
 def _number(token: str) -> int | None:
-    if token.isdigit():
+    if token.isdecimal():
         value = int(token) if len(token) <= 3 else 0
         return value if 1 <= value <= 32 else None
     return _NUMBER_WORDS.get(token)
 
 
 def _is_number_like(token: str) -> bool:
-    return token.isdigit() or token in _NUMBER_WORDS
+    return token.isdecimal() or token in _NUMBER_WORDS
 
 
 def _quantity(tokens: list[str], start: int) -> int | None:
@@ -83,8 +83,8 @@ def _quantity(tokens: list[str], start: int) -> int | None:
     if value is None:
         return None
     before = tokens[start - 2] if start >= 2 else ""
-    if tokens[start - 1].isdigit():
-        if before in _TOOTH_WORDS or before.isdigit():
+    if tokens[start - 1].isdecimal():
+        if before in _TOOTH_WORDS or before.isdecimal():
             return None
     articles = {"un", "uno", "una", "une", "a", "an"}  # "4 e un impianto" is no range
     if (
@@ -224,7 +224,16 @@ _NEGATIONS = {
     "non", "senza", "nessun", "nessuna", "niente", "nulla", "mai", "pas", "sans", "aucun",
     "aucune", "ni", "jamais", "rien", "no", "not", "without", "never", "nor", "don", "dont",
     "doesn", "doesnt", "didn", "haven", "havent", "hasn", "isn", "aren", "wasn", "weren", "cannot",
-    "nothing",
+    "nothing", "nemmeno", "neanche", "neppure",
+}  # fmt: skip
+# Only these may stand between the "no" and the alarm word. In "will not stop bleeding" or "non
+# passa il dolore" something else is denied, so the alarm stays.
+_PLAIN_DENIAL = {
+    "ho", "ha", "abbiamo", "c", "e", "ci", "sono", "sento", "mi", "piu", "alcun", "alcuna",
+    "alcuno", "di", "del", "della", "il", "la", "lo", "le", "o", "ne", "un", "una", "ai", "a",
+    "avons", "y", "de", "d", "du", "des", "les", "l", "plus", "ou", "et", "une", "j", "je",
+    "t", "have", "has", "had", "do", "does", "any", "more", "longer", "feel", "feeling", "in",
+    "is", "there", "or", "and", "an", "the", "it", "me", "i", "am", "are", "was",
 }  # fmt: skip
 # Always an alarm, also after a "non": they say the pain is strong.
 _ALARM_ALWAYS = (
@@ -232,6 +241,7 @@ _ALARM_ALWAYS = (
     "intollerabile", "atroce", "lancinante", "pronto soccorso", "j en peux plus",
     "insupportable", "horrible douleur", "unbearable", "excruciating", "can t sleep", "cant sleep",
     "emergency", "ambulance", "ambulanza", "urgence", "emergenza", "emergencia",
+    "arrete pas", "arretent pas", "cesse pas", "cessent pas",
 )  # fmt: skip
 _ALARM_EXACT = {
     "pus", "sang", "blood", "pain", "pains", "painful", "ache", "aches", "aching", "hurt",
@@ -258,6 +268,17 @@ def _clauses(text: str) -> list[str]:
     return [part for part in _CLAUSE_BREAK.split(text[:4000]) if part and part.strip()]
 
 
+def _denied(tokens: list[str], index: int, hits: set[int]) -> bool:
+    """A "no" shortly before the word, with nothing but small words or other alarm words between
+    them: "non ho dolore", "no pain or swelling"."""
+    for place in range(index - 1, max(-1, index - 7), -1):
+        if tokens[place] in _NEGATIONS:
+            return True
+        if tokens[place] not in _PLAIN_DENIAL and place not in hits:
+            return False
+    return False
+
+
 def alarm(text: str) -> bool:
     """Strong pain, bleeding, swelling, fever, pus, an injury, pregnancy and the like. A word
     that is clearly denied in its own clause ("non ho dolore", "pas de fièvre") does not count;
@@ -281,7 +302,7 @@ def alarm(text: str) -> bool:
                 if tokens[index : index + len(wanted)] == wanted:
                     hits.append(index)
         for index in hits:
-            if not any(word in _NEGATIONS for word in tokens[max(0, index - 4) : index]):
+            if not _denied(tokens, index, set(hits)):
                 return True
     return False
 
@@ -325,27 +346,61 @@ def says_no(text: str) -> bool:
     return tokens[0] in {"no", "nope", "non", "nein"} and len(tokens) <= 2
 
 
+# With one of these the answer is not clear, whatever else it says.
+_DOUBT = (
+    "forse", "non so", "non lo so", "non sono sicuro", "non sono sicura", "non sicuro",
+    "ci penso", "devo pensarci", "vediamo", "peut etre", "pas sur", "pas sure", "je ne sais pas",
+    "je sais pas", "je vais reflechir", "on verra", "maybe", "perhaps", "not sure", "i don t know",
+    "i dont know", "dunno", "let me think", "not yet", "non ancora", "pas encore", "not ok",
+)  # fmt: skip
+_NOT_WORDS = _NEGATIONS | {
+    "ne", "n", "won", "wouldn", "couldn", "shouldn", "ain", "wont", "cant", "nicht", "nein",
+}  # fmt: skip
+_GREETINGS = {
+    "buongiorno", "buonasera", "buon", "giorno", "ciao", "salve", "grazie", "mille", "bonjour",
+    "bonsoir", "salut", "merci", "beaucoup", "hello", "hi", "hey", "good", "morning", "evening",
+    "thanks", "thank", "you", "dottore", "docteur", "doctor", "a", "tutti",
+}  # fmt: skip
+_BEFORE_YES = (
+    "per me", "a me", "mi", "tutto", "direi di", "certo che", "ma", "pour moi", "c est", "moi",
+    "for me", "it s", "that s", "all", "i m", "i am", "e", "et", "and", "allora", "alors",
+)  # fmt: skip
+
+
 def says_yes(text: str) -> bool:
-    """A short, clear yes. "Sì, ma quanto costa?" counts; "non acconsento" and "no" never."""
+    """A clear yes at the start of the message: "Sì, ma quanto costa?" counts. A "no" or a doubt
+    never does. This is the consent for health data, so when unsure the answer is no yes, and
+    the question is asked again."""
     text = text[:4000]
-    if says_no(text):
-        return False
     padded = _padded(text)
-    tokens = padded.split()
-    if not tokens:
+    if says_no(text) or _has(padded, _DOUBT):
         return False
-    if re.match(r"\s*sì\b", text.lower()):  # the accent makes it Italian, never French "si"
-        return True
-    if tokens[0] in {"no", "non"} and not _has(padded, _NOT_A_NO):
+    clauses = [part for part in _clauses(text) if normalise(part)]
+    while clauses and set(normalise(clauses[0]).split()) <= _GREETINGS:
+        clauses.pop(0)
+    if not clauses:
         return False
-    clauses = _clauses(text)
-    first = normalise(clauses[0]) if clauses else ""
-    words = [phrase for phrase in _YES_PHRASES if phrase != "si"]
-    if len(tokens) <= 6 and _has(padded, words):
+    first = normalise(clauses[0])
+    denied = f" {first} "
+    for phrase in _NOT_A_NO:
+        denied = denied.replace(f" {phrase} ", " ")
+    if set(denied.split()) & _NOT_WORDS:
+        return False
+    if f"{clauses[0].strip()}?" in re.sub(r"\s+\?", "?", text) and len(first.split()) <= 3:
+        return False  # "ok?" asks, it does not answer
+    if re.match(r"\s*sì\b", clauses[0].lower()):  # the accent makes it Italian, not French "si"
         return True
+    for start in _BEFORE_YES:
+        if first.startswith(f"{start} "):
+            first = first[len(start) + 1 :]
+            break
     if first == "si":
         return True
-    return any(first == phrase or first.startswith(f"{phrase} ") for phrase in words)
+    return any(
+        first == phrase or first.startswith(f"{phrase} ")
+        for phrase in _YES_PHRASES
+        if phrase != "si"
+    )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -449,11 +504,11 @@ def _month_in(words: list[str]) -> bool:
             continue
         previous = words[index - 1] if index else ""
         following = words[index + 1] if index + 1 < len(words) else ""
-        if word == "may" and previous not in _EN_PREPOSITIONS and not following.isdigit():
+        if word == "may" and previous not in _EN_PREPOSITIONS and not following.isdecimal():
             continue
         if word == "mai" and previous not in _FR_BEFORE_MAI:
             continue
-        if word == "march" and previous not in _EN_PREPOSITIONS and not following.isdigit():
+        if word == "march" and previous not in _EN_PREPOSITIONS and not following.isdecimal():
             continue
         return True
     return False

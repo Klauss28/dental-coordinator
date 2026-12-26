@@ -28,6 +28,19 @@ class PriceItem:
     quantity: int | None = None  # None: the patient gave no number
 
 
+def _checked(text: str) -> str:
+    """The text as it will go out. Never cut: what a person approves is what the patient gets."""
+    text = text.replace("\r\n", "\n").strip()
+    if not text:
+        raise NotAllowed("The message is empty.")
+    if len(text) > MAX_CHARS:
+        raise NotAllowed(
+            f"The message has {len(text)} characters. WhatsApp takes at most {MAX_CHARS}. "
+            "Nothing was sent. Shorten it."
+        )
+    return text
+
+
 def add_draft(
     db: sqlite3.Connection,
     case: sqlite3.Row,
@@ -39,9 +52,7 @@ def add_draft(
     quote_id: int | None = None,
     reminder_id: int | None = None,
 ) -> int:
-    text = text.strip()[:MAX_CHARS]
-    if not text:
-        raise NotAllowed("The message is empty.")
+    text = _checked(text)
     cursor = db.execute(
         """INSERT INTO messages (clinic_id, case_id, direction, kind, author, text, status, note,
            quote_id, reminder_id, created_at) VALUES (?, ?, 'out', ?, ?, ?, 'draft', ?, ?, ?, ?)""",
@@ -81,9 +92,7 @@ def _draft(db: sqlite3.Connection, case_id: int, message_id: int) -> sqlite3.Row
 
 def edit_draft(db: sqlite3.Connection, case_id: int, message_id: int, text: str) -> None:
     row = _draft(db, case_id, message_id)
-    text = text.strip().replace("\r\n", "\n")[:MAX_CHARS]
-    if not text:
-        raise NotAllowed("The message is empty.")
+    text = _checked(text)
     if row["kind"] == "quote" and text != row["text"]:
         raise NotAllowed("A quote is changed in the quote itself, not in its message.")
     if text != row["text"]:
@@ -115,13 +124,15 @@ def approve_and_send(
     audit.record(db, user.clinic_id, user.id, "send", case_id)
 
 
-def discard(db: sqlite3.Connection, user: User, case_id: int, message_id: int) -> None:
+def discard(db: sqlite3.Connection, user: User, case_id: int, message_id: int) -> str:
+    """Throw a draft away. Returns its text."""
     cases.get(db, user.clinic_id, case_id)
     row = _draft(db, case_id, message_id)
     db.execute("UPDATE messages SET status = 'discarded' WHERE id = ?", (message_id,))
     if row["reminder_id"]:
         db.execute("UPDATE reminders SET status = 'cancelled' WHERE id = ?", (row["reminder_id"],))
     audit.record(db, user.clinic_id, user.id, "discard", case_id)
+    return row["text"]
 
 
 def send_price_answer(db: sqlite3.Connection, case: sqlite3.Row, items: list[PriceItem]) -> int:

@@ -9,7 +9,8 @@ from starlette.exceptions import HTTPException
 
 from .. import audit, auth, cases
 from ..clinic import reminders
-from ..db import get_db
+from ..db import begin, get_db
+from ..money import whole_number
 from ..web.render import page
 from .patient_data import past_retention
 
@@ -81,16 +82,24 @@ def change_settings(
     email = email.strip()
     if xray_by not in ("link", "chat"):
         return _show(request, db, user, "Choose how X-rays are asked for.", 400, typed)
-    if email and not EMAIL.fullmatch(email):
-        return _show(request, db, user, "That does not look like an email address.", 400, typed)
-    months = retention_months.strip()
-    if not (months.isdigit() and 1 <= int(months) <= 240):
+    if not EMAIL.fullmatch(email):
+        return _show(
+            request,
+            db,
+            user,
+            "Write a valid email address. The privacy notice names it.",
+            400,
+            typed,
+        )
+    months = whole_number(retention_months, 1, 240)
+    if months is None:
         return _show(request, db, user, "Months are a number from 1 to 240.", 400, typed)
     with db:
+        begin(db)
         db.execute(
             """UPDATE clinics SET auto_prices = ?, xray_by = ?, email = ?, retention_months = ?
                WHERE id = ?""",
-            (int(bool(auto_prices)), xray_by, email, int(months), user.clinic_id),
+            (int(bool(auto_prices)), xray_by, email, months, user.clinic_id),
         )
         audit.record(db, user.clinic_id, user.id, "settings")
     return RedirectResponse("/settings?done=saved", status_code=303)
@@ -98,13 +107,13 @@ def change_settings(
 
 def _rule_fields(days: str, it: str, fr: str, en: str) -> tuple | str:
     """The cleaned values, or the sentence that says what is wrong."""
-    days = days.strip()
-    if not (days.isdigit() and 1 <= int(days) <= 730):
+    number = whole_number(days, 1, 730)
+    if number is None:
         return "Days are a number from 1 to 730."
     texts = [text.strip() for text in (it, fr, en)]
     if not all(texts):
         return "Write the text in all three languages."
-    return (int(days), *texts)
+    return (number, *texts)
 
 
 @router.post("/settings/aftercare")
@@ -122,6 +131,7 @@ def add_rule(
         typed = {"new": {"days": days_after, "it": text_it, "fr": text_fr, "en": text_en}}
         return _show(request, db, user, fields, 400, typed)
     with db:
+        begin(db)
         db.execute(
             """INSERT INTO aftercare_rules (clinic_id, days_after, text_it, text_fr, text_en)
                VALUES (?, ?, ?, ?, ?)""",
@@ -152,6 +162,7 @@ def change_rule(
     if action not in ("save", "switch", "delete"):
         return _show(request, db, user, "Choose what to do with the rule.", 400)
     with db:
+        begin(db)
         if action == "save":
             fields = _rule_fields(days_after, text_it, text_fr, text_en)
             if isinstance(fields, str):
@@ -189,7 +200,7 @@ def activity(
     db: sqlite3.Connection = Depends(get_db),
     user: auth.User = Depends(auth.dentist_only),
 ):
-    case_filter = int(case) if case.strip().isdigit() and len(case.strip()) < 12 else None
+    case_filter = int(case) if case.strip().isdecimal() and len(case.strip()) < 12 else None
     where, args = "a.clinic_id = ?", [user.clinic_id]
     if case_filter is not None:
         where += " AND a.case_id = ?"

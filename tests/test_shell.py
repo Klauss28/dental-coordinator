@@ -72,6 +72,14 @@ def test_the_package_has_no_way_to_call_outside():
         "socket",
         "anthropic",
         "aiohttp",
+        "urllib3",
+        "smtplib",
+        "ftplib",
+        "imaplib",
+        "poplib",
+        "xmlrpc.client",
+        "importlib",
+        "subprocess",
     }
     for path in Path(dentdesk.__file__).parent.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -81,6 +89,8 @@ def test_the_package_has_no_way_to_call_outside():
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
             assert not banned & set(names), f"{path.name} imports {names}"
+            called = node.attr if isinstance(node, ast.Attribute) else ""
+            assert called not in {"open_connection", "create_connection"}, path.name
 
 
 def test_pictures_are_recognised_by_content(db):
@@ -122,3 +132,15 @@ def test_writing_amounts():
         "1\u202f200,50 €",
         "€1,200.50",
     ]
+
+
+def test_invented_names_do_not_fill_the_sign_in_table(db):
+    with db:
+        db.executemany(
+            "INSERT INTO login_failures (username, failures) VALUES (?, 1)",
+            [(f"nobody-{n}",) for n in range(1001)],
+        )
+    for _ in range(5):
+        auth.sign_in(db, "dentist.tirana", "wrong")
+    assert db.execute("SELECT COUNT(*) FROM login_failures").fetchone()[0] < 10
+    assert auth.sign_in(db, "dentist.tirana", demo.DEMO_PASSWORD) is None  # still locked

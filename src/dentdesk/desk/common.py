@@ -8,11 +8,6 @@ from .. import config
 STALE = "The patient wrote again. Read it first."
 
 
-def begin(db: sqlite3.Connection) -> None:
-    """Take the write lock first, inside `with db:`, so a check and its write can't be split."""
-    db.execute("BEGIN IMMEDIATE")
-
-
 def last_in_id(db: sqlite3.Connection, case_id: int) -> int:
     """The newest message from the patient. Forms carry it, to notice a patient who wrote again."""
     row = db.execute(

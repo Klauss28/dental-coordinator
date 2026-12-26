@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 
 from .. import auth, cases
 from ..auth import User
-from ..db import get_db
+from ..db import begin, get_db
 from . import quotes
 
 router = APIRouter()
@@ -33,6 +33,7 @@ def start(
 ):
     case = cases.get(db, user.clinic_id, case_id)
     with db:
+        begin(db)
         made = quotes.draft_from_wishes(db, case)
     if made is None:
         return _refused(request, db, user, case_id, "This case already has a quote.")
@@ -67,6 +68,7 @@ def save(
     ]
     try:
         with db:
+            begin(db)
             quotes.save(
                 db,
                 case,
@@ -75,7 +77,7 @@ def save(
                 valid_until=valid_until,
                 rows=rows,
                 remove=set(remove),
-                folder_price=int(folder_price) if folder_price.isdigit() else None,
+                folder_price=int(folder_price) if folder_price.isdecimal() else None,
                 folder_quantity=folder_quantity,
             )
     except quotes.Refused as error:
@@ -93,6 +95,7 @@ def new_version(
     case = cases.get(db, user.clinic_id, case_id)
     try:
         with db:
+            begin(db)
             quotes.new_version(db, case)
     except quotes.Refused as error:
         return _refused(request, db, user, case_id, str(error))
@@ -111,6 +114,7 @@ def approve(
     case = cases.get(db, user.clinic_id, case_id)
     try:
         with db:
+            begin(db)
             quotes.approve(db, user, case, quote_id, fingerprint)
     except quotes.Refused as error:
         return _refused(request, db, user, case_id, str(error))
