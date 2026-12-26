@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import config
 
+SCHEMA_VERSION = 1
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clinics (
   id INTEGER PRIMARY KEY,
@@ -324,7 +325,11 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA secure_delete = ON")  # a deleted patient leaves nothing in the file
-    conn.executescript(SCHEMA)
+    if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+        # One transaction: all or nothing, and one write to the disk instead of fifty.
+        conn.executescript(
+            f"BEGIN IMMEDIATE;{SCHEMA}PRAGMA user_version = {SCHEMA_VERSION};COMMIT;"
+        )
     return conn
 
 
