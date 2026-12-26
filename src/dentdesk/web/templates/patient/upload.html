@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block lang %}{{ lang }}{% endblock %}
+{% block title %}{{ t.title }} · {{ clinic.name }}{% endblock %}
+{% block header %}
+<header class="patient-head"><strong>{{ clinic.name }}</strong></header>
+{% endblock %}
+{% block content %}
+<div class="patient-page">
+  <h1>{{ t.title }}</h1>
+  {% if notice %}<p class="note good">{{ t.again }}</p>{% endif %}
+  <p>{{ intro }}</p>
+  <p><a href="{{ privacy_url }}">{{ t.notice }}</a></p>
+  <form class="box" method="post" action="/u/{{ token }}" enctype="multipart/form-data">
+    {% if needs_consent %}
+    <label class="check big-check"><input type="checkbox" name="consent" value="1" required> <span>{{ consent_text }}</span></label>
+    {% endif %}
+    <label for="pictures">{{ t.files }}</label>
+    <input class="big-file" id="pictures" type="file" name="pictures" accept="image/jpeg,image/png" multiple required>
+    <p class="soft">{{ t.limit }}</p>
+    <div class="actions"><button class="big" type="submit">{{ t.send }}</button></div>
+  </form>
+</div>
+{% endblock %}

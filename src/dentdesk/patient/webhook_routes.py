@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import sqlite3
+import uuid
 from typing import Protocol
 
 from fastapi import APIRouter, BackgroundTasks, Request
@@ -137,6 +138,38 @@ def _prepare(message: dict, media: Media) -> dict | None:
     return item
 
 
+def payload_for(number_id: str, message: dict) -> dict:
+    """A payload in WhatsApp's real shape with one message. For the simulator, the demo, tests."""
+    value = {
+        "messaging_product": "whatsapp",
+        "metadata": {"display_phone_number": "0", "phone_number_id": number_id},
+        "messages": [message],
+    }
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [{"id": "0", "changes": [{"field": "messages", "value": value}]}],
+    }
+
+
+def text_message(phone: str, text: str, message_id: str | None = None) -> dict:
+    return {
+        "from": phone,
+        "id": message_id or f"sim.{uuid.uuid4().hex}",
+        "type": "text",
+        "text": {"body": text},
+    }
+
+
+def image_message(phone: str, media_id: str, caption: str = "", message_id: str | None = None):
+    image = {"id": media_id} | ({"caption": caption} if caption else {})
+    return {
+        "from": phone,
+        "id": message_id or f"sim.{uuid.uuid4().hex}",
+        "type": "image",
+        "image": image,
+    }
+
+
 def process(db: sqlite3.Connection, payload, media: Media | None = None) -> int:
     """Store the messages of one payload and let the bot react. Returns how many new messages
     there were. For the route, the simulator and the demo. Does not raise for odd payloads."""
@@ -242,4 +275,3 @@ async def receive(request: Request, background: BackgroundTasks):
         return JSONResponse({"ok": True})
     background.add_task(_work, payload)  # runs in the threadpool after the answer
     return JSONResponse({"ok": True})
-

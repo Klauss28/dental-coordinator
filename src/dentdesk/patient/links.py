@@ -53,6 +53,16 @@ def _ended(link: sqlite3.Row) -> bool:
     return datetime.fromisoformat(link["expires_at"]) <= config.now()
 
 
+def case_of(db: sqlite3.Connection, link: sqlite3.Row) -> sqlite3.Row | None:
+    """The case of a link that works, or None: withdrawn, ended, or of a closed case."""
+    if link["revoked"] or _ended(link):
+        return None
+    case = db.execute(
+        "SELECT * FROM cases WHERE id = ? AND clinic_id = ?", (link["case_id"], link["clinic_id"])
+    ).fetchone()
+    return None if case is None or case["stage"] == "closed" else case
+
+
 def lookup(db: sqlite3.Connection, token: str) -> tuple[sqlite3.Row, sqlite3.Row] | None:
     """The link and its case for a token that works, or None for every other token: unknown,
     ended, withdrawn, or of a closed case. A link that is full still opens its page."""
@@ -61,11 +71,5 @@ def lookup(db: sqlite3.Connection, token: str) -> tuple[sqlite3.Row, sqlite3.Row
     link = db.execute(
         "SELECT * FROM upload_links WHERE token_hash = ?", (token_hash(token),)
     ).fetchone()
-    if link is None or link["revoked"] or _ended(link):
-        return None
-    case = db.execute(
-        "SELECT * FROM cases WHERE id = ? AND clinic_id = ?", (link["case_id"], link["clinic_id"])
-    ).fetchone()
-    if case is None or case["stage"] == "closed":
-        return None
-    return link, case
+    case = case_of(db, link) if link else None
+    return (link, case) if case else None

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block lang %}{{ lang }}{% endblock %}
+{% block title %}{{ title }} · {{ clinic.name }}{% endblock %}
+{% block header %}
+<header class="patient-head"><strong>{{ clinic.name }}</strong></header>
+{% endblock %}
+{% block content %}
+<div class="patient-page">
+  <h1>{{ title }}</h1>
+  <p class="note warn">{{ draft_line }}</p>
+  <nav class="patient-langs" aria-label="{{ language_label }}">
+    {% for code, label in languages %}
+    <a href="/privacy/{{ clinic.slug }}?lang={{ code }}" lang="{{ code }}" hreflang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% for heading, text in sections %}
+  <section class="card">
+    <h2>{{ heading }}</h2>
+    <p>{{ text }}</p>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
