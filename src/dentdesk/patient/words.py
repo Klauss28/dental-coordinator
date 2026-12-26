@@ -7,6 +7,7 @@ import re
 import sqlite3
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 # Written in the note of a message the app could not read, and read back by the bot.
 NOT_READABLE = "The patient sent something that is not text or a picture the app could store."
@@ -354,114 +355,143 @@ def says_no(text: str) -> bool:
     return tokens[0] in {"no", "nope", "non", "nein"} and len(tokens) <= 2
 
 
-# With one of these the answer is not clear, whatever else it says.
-_DOUBT = (
-    "forse", "non so", "non lo so", "non sono sicuro", "non sono sicura", "non sicuro",
-    "ci penso", "devo pensarci", "vediamo", "peut etre", "pas sur", "pas sure", "je ne sais pas",
-    "je sais pas", "je vais reflechir", "on verra", "maybe", "perhaps", "not sure", "i don t know",
-    "i dont know", "dunno", "let me think", "not yet", "non ancora", "pas encore", "not ok",
-    "non ora", "non adesso", "pas maintenant", "not now",
-    # A condition, a refusal of the data, or a "why?" first.
-    "senza", "sans", "without", "never", "jamais", "why", "perche", "pourquoi", "what for",
-    "not use", "don t use", "dont use", "not share", "don t share", "non usate", "non usare",
-    "non condividere", "non condividete", "n utilisez pas", "ne partagez pas", "solo se",
-    "only if", "seulement si", "a condition", "a condizione", "a patto",
-)  # fmt: skip
-# Polite words that only look like a doubt.
-_NO_DOUBT = (
-    "senza problemi", "senza problema", "senza dubbio", "senz altro", "sans probleme",
-    "sans aucun probleme", "sans aucun doute", "sans souci", "why not", "perche no",
-    "pourquoi pas", "without a doubt", "without any problem",
-)  # fmt: skip
-# After "but" or "only" a yes has a condition, unless the patient only adds what is missing or
-# asks for the price: "Sì, ma non ho ancora la radiografia", "yes, but how much is it".
-_BUT = re.compile(
-    r" (?:but|however|ma|pero|mais|only|just|solo|soltanto|solamente|seulement|uniquement"
-    r"|as long as|provided|purche|if|se|tant que|pourvu|unless|except|tranne|eccetto|sauf|until"
-    r"|finche|a moins|si (?:vous|c|ce|tout|toutes|je|j|on|mes|les|rien|personne|ca|cela)"
-    r"|prima (?:voglio|vorrei|devo|mi|di)|d abord|before|avant|first i) (.*)"
-)
-# Wishes about what happens to the data are more than a yes: a person should read them.
-_DATA_WISH = re.compile(
-    r" (?:gard|conserv|cancell|elimin|supprim|effac|delet|eras|remov|stor|keep|kept|shar"
-    r"|condivi|partag|transmet|trasmett|divulg|vend|sell)\w*"
-)
-_HARMLESS = re.compile(
-    r"(?:(?:non (?:ho|abbiamo)|je n ai|on n a|nous n avons|i (?:don t|dont|do not) have"
-    r"|i haven t|we (?:don t|dont|do not) have)\b"
-    r"|(?:(?:vorrei sapere|je voudrais savoir|i would like to know|i d like to know) )?"
-    r"(?:quanto|combien|how much|c est combien|(?:qual e )?il prezzo|le prix|the price)\b)"
-)
-_NOT_WORDS = _NEGATIONS | {
-    "ne", "n", "won", "wouldn", "couldn", "shouldn", "ain", "wont", "cant", "nicht", "nein",
-}  # fmt: skip
+# Consent for health data. A list of conditions always misses one, so this is a list of what is
+# understood instead: every part of the answer has to be a plain yes, a thank you, or one of the
+# few harmless additions below. Anything else is no yes, and the question is asked again.
 _GREETINGS = {
     "buongiorno", "buonasera", "buon", "giorno", "ciao", "salve", "grazie", "mille", "bonjour",
     "bonsoir", "salut", "merci", "beaucoup", "hello", "hi", "hey", "good", "morning", "evening",
-    "thanks", "thank", "you", "dottore", "docteur", "doctor", "a", "tutti",
+    "thanks", "thank", "you", "dottore", "docteur", "doctor", "a", "tutti", "per", "favore",
+    "s", "il", "vous", "plait", "please",
 }  # fmt: skip
-_BARE_NO = {"no", "non", "not", "pas", "nope", "nein"}
-_CLEAR_YES = {
-    "si", "oui", "yes", "yep", "yeah", "accetto", "acconsento", "consento", "autorizzo", "sono",
-    "j", "je", "i",
+_YES_WORDS = _GREETINGS | {
+    "si", "ok", "okay", "certo", "certamente", "va", "bene", "benissimo", "d", "accordo",
+    "daccordo", "volontieri", "volentieri", "perfetto", "ottimo", "assolutamente", "acconsento",
+    "accetto", "autorizzo", "consento", "confermo", "sono", "mi", "me", "tutto", "chiaro", "pure",
+    "procedete", "proceda", "do", "consenso", "mio",
+    "oui", "ouais", "accord", "daccord", "bien", "sur", "tres", "super", "parfait", "j",
+    "accepte", "je", "consens", "suis", "c", "est", "bon", "pour", "moi", "avec", "plaisir",
+    "tout", "fait", "absolument", "certainement", "volontiers", "allez", "y",
+    "yes", "yep", "yeah", "sure", "of", "course", "agreed", "perfect", "great", "fine", "i",
+    "agree", "consent", "accept", "absolutely", "go", "ahead", "for", "that", "it", "all",
 }  # fmt: skip
-_QUESTION_WORDS = {
-    "what", "why", "who", "how", "which", "where", "when", "cosa", "perche", "chi", "quale",
-    "quali", "quanto", "come", "dove", "quando", "quoi", "pourquoi", "qui", "quel", "quelle",
-    "comment", "combien", "ou", "quand",
-}  # fmt: skip
-_BEFORE_YES = (
-    "per me", "a me", "mi", "tutto", "direi di", "certo che", "ma", "pour moi", "c est", "moi",
-    "for me", "it s", "that s", "all", "i m", "i am", "e", "et", "and", "allora", "alors",
+# Phrases with a word that would not be clear on its own. Longer ones first.
+_PLAIN_PHRASES = sorted(
+    (
+        *_NOT_A_NO, "certo che si", "direi di si", "ci mancherebbe", "con piacere",
+        "perche no", "pourquoi pas", "why not",
+        "senza problemi", "senza problema", "senza dubbio", "senz altro", "sans probleme",
+        "sans aucun probleme", "sans aucun doute", "sans souci", "pas de souci",
+        "without a doubt", "without any problem",
+        "ho letto", "j ai lu", "i have read it",
+        "al trattamento dei miei dati", "al trattamento dei dati", "potete usare i miei dati",
+        "compresi quelli sulla salute", "anche quelli sulla salute", "per il preventivo",
+        "le traitement de mes donnees", "au traitement de mes donnees",
+        "que vous utilisiez mes donnees", "vous pouvez utiliser mes donnees", "de sante",
+        "pour le devis", "pour mon devis",
+        "to the use of my data", "you can use my data", "you may use my data", "for the quote",
+    ),
+    key=len,
+    reverse=True,
 )  # fmt: skip
+_JOINING = {"e", "ed", "et", "and", "ma", "pero", "mais", "but", "allora", "alors", "so"}
+_MONTH = (
+    "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre"
+    "|dicembre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|decembre"
+    "|january|february|march|april|may|june|july|august|september|october|november|december"
+)
+_PICTURE = (
+    r"\b(?:radio\w*|x ?rays?|xrays?|foto\w*|photos?|pictures?|panoram\w*|lastra|image|immagine)\b"
+)
+_PRICE = re.compile(r"\b(?:quanto|combien|how much)\b")
+_NAME = r"^(?: [^\W\d]+){1,4}$"
+_TREATMENT = (
+    r"\b(?:impiant\w*|implants?|coron[ae]|couronnes?|crowns?|faccett[ae]|facettes?|veneers?"
+    r"|sbiancamento|blanchiment|whitening|dent[ei]|dents?|tooth|teeth|preventivo|devis|quote"
+    r"|prezz[oi]|prix|prices?)\b"
+)
+# How an addition starts, and what it has to be about.
+_ADDITIONS = tuple(
+    (re.compile(start + r"\b"), re.compile(about))
+    for start, about in (
+        (r"(?:mi chiamo|il mio nome e|je m appelle|mon nom est|my name is)", _NAME),
+        (r"(?:(?:vorrei sapere|je voudrais savoir|i would like to know|i d like to know) "
+         r"(?:il prezzo|le prix|the price|quanto|combien|how much)"
+         r"|quanto|combien|how much|c est combien|qual e il prezzo|quel est le prix)", ""),
+        (r"(?:non (?:ho|abbiamo)|je n ai|on n a|nous n avons|i (?:don t|dont|do not) have"
+         r"|i haven t)", _PICTURE),
+        (r"(?:ecco|(?:vi |le |ti )?(?:mando|invio|allego)|j envoie|je vous envoie|voici|i send"
+         r"|i ll send|i will send|here is|here s)", _PICTURE),
+        (r"(?:vorrei|voglio|mi serv\w+|ho bisogno|je voudrais|je veux|j aimerais|j ai besoin"
+         r"|i want|i need|i would like|i d like)", _TREATMENT),
+        (r"(?:vengo|arrivo|vorrei venire|posso venire|je viens|j arrive|je voudrais venir"
+         r"|je peux venir|je viendrai|i will come|i ll come|i can come|i d like to come"
+         r"|i would like to come)", rf"\b(?:{_MONTH}|\d+)\b"),
+    )
+)  # fmt: skip
+# Never part of a harmless addition: conditions, wishes about the data, a second thought.
+_NOT_HARMLESS = re.compile(
+    r"\b(?:se|if|only|solo|soltanto|solamente|seulement|uniquement|unless|except|sauf|tranne"
+    r"|salvo|dopo|poi|after\w*|apres|ensuite|prima|before|first|avant|abord|until|finche|tant"
+    r"|purche|pourvu|provided|long|moment|che|que|qu|chi|qui|who|that|perche|pourquoi|why"
+    r"|never|jamais|nothing|rien|niente|without|sans|senza|personne|nessuno|nobody"
+    r"|(?:dat[io]|donnee|data|info|riserv|reserv|condi[tz]|confiden|priva|secret|segret|anoni"
+    r"|gard|conserv|cancell|elimin|supprim|effac|delet|eras|stor|keep|shar|condivi|partag)\w*)\b"
+)
+
+
+def _is_addition(part: str) -> bool:
+    for start, about in _ADDITIONS:
+        if found := start.match(part):
+            rest = part[found.end() :]
+            if len(rest.split()) <= 12 and about.search(rest) and not _NOT_HARMLESS.search(rest):
+                return True
+    return False
+
+
+@lru_cache(maxsize=2048)
+def _understood(tokens: tuple[str, ...]) -> bool | None:
+    """True for a plain yes, False for something harmless that is no yes, None when any of it
+    is not understood."""
+    if set(tokens) <= _GREETINGS:
+        return False
+    part = " ".join(tokens)
+    plain = f" {part} "
+    for phrase in _PLAIN_PHRASES:
+        plain = plain.replace(f" {phrase} ", "  ")
+    if set(plain.split()) <= _YES_WORDS:
+        return _has(f" {part} ", _YES_PHRASES)
+    if _is_addition(part):
+        return False
+    for place in range(1, len(tokens)):
+        joined = tokens[place] in _JOINING
+        if joined or _is_addition(" ".join(tokens[place:])):
+            left = _understood(tokens[:place])
+            right = _understood(tokens[place + joined :])
+            if left is not None and right is not None:
+                return left or right
+    return None
 
 
 def says_yes(text: str) -> bool:
-    """A clear yes at the start of the message: "Sì, ma quanto costa?" counts. A "no" or a doubt
-    never does. This is the consent for health data, so when unsure the answer is no yes, and
-    the question is asked again."""
-    text = text[:4000]
-    padded = _padded(text)
-    for phrase in _NO_DOUBT:
-        padded = padded.replace(f" {phrase} ", " ")
-    padded = padded.replace(" n ai pas encore ", " n ai pas ")  # "je n'ai pas encore la radio"
-    if says_no(text) or _has(padded, _DOUBT):
+    """A clear yes, and nothing in the message that is not understood: "Sì, ma quanto costa?"
+    counts, "Sì, ma prima voglio sapere…" does not."""
+    if len(text) > 400 or says_no(text):
         return False
-    condition = _BUT.search(padded)
-    if condition and not _HARMLESS.match(condition[1]):
-        return False
-    if _DATA_WISH.search(padded):
-        return False
-    clauses = [part for part in _clauses(text) if normalise(part) not in {"", *_NO_DOUBT}]
-    while clauses and set(normalise(clauses[0]).split()) <= _GREETINGS:
-        clauses.pop(0)
-    if not clauses:
-        return False
-    first = normalise(clauses[0])
-    denied = f" {first} "
-    for phrase in _NOT_A_NO:
-        denied = denied.replace(f" {phrase} ", " ")
-    if set(denied.split()) & _NOT_WORDS:
-        return False
-    if any(normalise(later).split()[-1] in _BARE_NO for later in clauses[1:]):
-        return False  # "oui mais non", "ok, I guess not"
-    if f"{clauses[0].strip()}?" in re.sub(r"\s+\?", "?", text) and len(first.split()) <= 3:
-        return False  # "ok?" asks, it does not answer
-    if re.match(r"\s*sì\b", clauses[0].lower()):  # the accent makes it Italian, not French "si"
-        return True
-    for start in _BEFORE_YES:
-        if first.startswith(f"{start} "):
-            first = first[len(start) + 1 :]
-            break
-    if first == "si":
-        return True
-    if first.split()[0] not in _CLEAR_YES and set(first.split()) & _QUESTION_WORDS:
-        return False  # "ok what is this"
-    return any(
-        first == phrase or first.startswith(f"{phrase} ")
-        for phrase in _YES_PHRASES
-        if phrase != "si"
-    )
+    yes = asked = False
+    for part, end in re.findall(r"([^.,;:!?\n()]+)([.,;:!?\n()]*)", text):
+        tokens = tuple(normalise(part).split())
+        if len(tokens) > 1 and tokens[0] in _JOINING:
+            tokens = tokens[1:]
+        meaning = _understood(tokens)
+        _understood.cache_clear()  # what patients write is not kept in memory
+        if meaning is None:
+            return False
+        question = "?" in end
+        if meaning and (asked or (question and not _PRICE.search(normalise(part)))):
+            return False  # "ok?" asks, and "quanto costa? perfetto" is about the price
+        yes, asked = yes or meaning, asked or question
+    return yes
 
 
 # ---------------------------------------------------------------------------------------------
