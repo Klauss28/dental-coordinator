@@ -202,6 +202,10 @@ def test_the_alarm_goes_off(text):
         "sans douleur",
         "I don't have a fever",
         "no pain at all",
+        "no pain or swelling",
+        "non ho né febbre né dolore",
+        "non mi fa male",
+        "it doesn't hurt",
         "Quanto costa un impianto?",
         "Vorrei venire a febbraio",
         "Bonjour, je voudrais un devis",
@@ -335,3 +339,57 @@ def test_other_topics_and_questions():
     assert not words.other_topic("vorrei un impianto")
     assert words.is_question("Cosa consigliate per il mio dente?")
     assert not words.is_question("Ok?")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My gum will not stop bleeding",
+        "I cannot stop the bleeding",
+        "It doesn't stop hurting, how much is an implant",
+        "non smette di sanguinare",
+        "non passa il dolore",
+        "ça ne s'arrête pas de saigner",
+        "non solo dolore",
+        "non so perché fa male",
+        "I have never had such pain",
+        "la douleur ne passe pas",
+    ],
+)
+def test_a_no_to_something_else_does_not_quiet_the_alarm(text):
+    assert words.alarm(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I am not sure",
+        "I'm not ok with that",
+        "not okay",
+        "pas ok",
+        "I don't think so, ok?",
+        "I am not sure about this",
+        "ok?",
+        "va bene?",
+        "non va bene",
+        "forse sì",
+        "oui peut-être",
+        "yes but I'm not sure",
+        "ok, ci penso",
+        "je ne suis pas sûr, ok",
+        "n'est pas ok",
+        "it won't be ok",
+        "quanto costa? perfetto",
+        "grazie",
+    ],
+)
+def test_a_doubt_is_no_yes(text):
+    assert not words.says_yes(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Buongiorno, sì", "Merci, oui", "per me va bene", "c'est ok", "mi va bene", "Certo che sì"],
+)
+def test_a_yes_after_a_greeting_counts(text):
+    assert words.says_yes(text)

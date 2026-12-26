@@ -3,6 +3,7 @@
 A link works for 14 days, takes at most 10 pictures, and stops working when the desk withdraws
 it, when the case is closed and when the case is gone. None of these functions commits."""
 
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timedelta
@@ -36,6 +37,15 @@ def make(db: sqlite3.Connection, case: sqlite3.Row) -> str:
 def withdraw(db: sqlite3.Connection, case_id: int) -> None:
     """No upload link of this case works any more. No commit."""
     db.execute("UPDATE upload_links SET revoked = 1 WHERE case_id = ? AND revoked = 0", (case_id,))
+
+
+def withdraw_in(db: sqlite3.Connection, case_id: int, text: str) -> None:
+    """The links written in this text stop working: the draft that held them was thrown away."""
+    for token in re.findall(r"/u/([A-Za-z0-9_-]{20,})", text):
+        db.execute(
+            "UPDATE upload_links SET revoked = 1 WHERE case_id = ? AND token_hash = ?",
+            (case_id, token_hash(token)),
+        )
 
 
 def state(db: sqlite3.Connection, case_id: int) -> sqlite3.Row | None:

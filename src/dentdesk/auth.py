@@ -77,6 +77,11 @@ def sign_in(db: sqlite3.Connection, username: str, password: str) -> str | None:
         ok = password_ok(password, user["password_hash"] if user else _NOBODY)
         if not user or not ok:
             failures += 1
+            # Invented names must not fill the table.
+            db.execute(
+                """DELETE FROM login_failures WHERE username NOT IN (SELECT username FROM users)
+                   AND (SELECT COUNT(*) FROM login_failures) > 1000"""
+            )
             until = (now + timedelta(minutes=LOCK_MINUTES)).isoformat()
             db.execute(
                 """INSERT INTO login_failures (username, failures, locked_until) VALUES (?, ?, ?)

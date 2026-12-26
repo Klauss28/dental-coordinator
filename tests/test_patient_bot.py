@@ -508,3 +508,33 @@ def test_a_crash_in_the_middle_leaves_no_half_state(db, monkeypatch):
 
 def test_the_picture_helpers_agree_with_storage():
     assert storage.media_type(PNG) == "image/png" and storage.media_type(JPEG) == "image/jpeg"
+
+
+def test_a_doubt_after_the_question_is_not_stored_as_consent(db):
+    say(db, "Hello, how much is an implant?")
+    approve(db)
+    say(db, "I am not sure")
+    assert case_of(db)["consent_at"] is None
+
+
+def test_bleeding_that_does_not_stop_is_urgent_and_gets_no_price(db):
+    say(db, "My gum will not stop bleeding since yesterday. How much is an implant?")
+    assert case_of(db)["urgent"] == 1 and delivered(db) == []
+    say(db, "How much is an implant?")  # still urgent: a person answers
+    assert delivered(db) == []
+
+
+def test_the_first_of_two_quick_messages_keeps_its_price_question(db):
+    payload = hook.payload_for(TIRANA, hook.text_message(PHONE, "Quanto costa un impianto?"))
+    more = hook.payload_for(TIRANA, hook.text_message(PHONE, "grazie"))
+    payload["entry"] += more["entry"]
+    assert hook.process(db, payload) == 2
+    assert len(delivered(db)) == 1 and "450 €" in delivered(db)[0]
+
+
+def test_the_first_of_two_quick_messages_still_calls_the_desk(db):
+    payload = hook.payload_for(TIRANA, hook.text_message(PHONE, "Quanto costa l'apparecchio?"))
+    more = hook.payload_for(TIRANA, hook.text_message(PHONE, "grazie"))
+    payload["entry"] += more["entry"]
+    hook.process(db, payload)
+    assert delivered(db) == [] and case_of(db)["needs_desk"] == 1

@@ -315,15 +315,16 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
     other = False
     if newest:
         outbox.drop_old_replies(db, case_id)
-        if not alarm:
-            other = _price_answer(db, case, found, asks, discount, reasons)
-            if not other and not found.matches and not asks and not discount:
-                other = bool(body) and not consent_no and _unhandled_question(body)
-                if other:
-                    reasons.append(
-                        "The patient asks something the assistant cannot answer (hours, address, "
-                        "guarantee or similar)."
-                    )
+    # For every message, also when the patient already wrote the next one.
+    if not alarm:
+        other = _price_answer(db, case, found, asks, discount, reasons)
+        if not other and not found.matches and not asks and not discount:
+            other = bool(body) and not consent_no and _unhandled_question(body)
+            if other:
+                reasons.append(
+                    "The patient asks something the assistant cannot answer (hours, address, "
+                    "guarantee or similar)."
+                )
 
     case = _case(db, case_id)
     wished = db.execute("SELECT COUNT(*) AS n FROM wishes WHERE case_id = ?", (case_id,)).fetchone()
@@ -386,6 +387,10 @@ def _price_answer(
     """Send the list price when every rule allows it. Returns True when the desk has to answer
     something about price (the reason is added to `reasons`)."""
     matches = found.matches
+    if case["urgent"]:
+        if asks:
+            reasons.append("The patient asks about a price while the case is urgent.")
+        return asks
     if discount:
         reasons.append("The patient asks for a discount or a special price. Only you can answer.")
         return True

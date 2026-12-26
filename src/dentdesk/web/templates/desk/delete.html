@@ -13,7 +13,7 @@
     <li>{{ counts.quotes }} {{ "quote" if counts.quotes == 1 else "quotes" }}, {{ counts.visits }} {{ "visit" if counts.visits == 1 else "visits" }} (and their calendar entries), {{ counts.reminders }} {{ "reminder" if counts.reminders == 1 else "reminders" }}</li>
     <li>the consent and the upload links</li>
   </ul>
-  <p>Only the case number, who deleted it and when stay in the activity list.</p>
+  <p>The activity list keeps the case number only: who opened, changed or deleted the case, and when.</p>
   <p class="note bad"><strong>This cannot be undone.</strong> The law may require the clinic to keep a clinical record of a treatment. Export the data first if you are not sure.</p>
   <p><a class="button plain" href="/cases/{{ case.id }}/export">Export as a ZIP file first</a></p>
   <form method="post" action="/cases/{{ case.id }}/delete">

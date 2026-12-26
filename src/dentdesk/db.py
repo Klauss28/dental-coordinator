@@ -338,6 +338,11 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
     return conn
 
 
+def begin(db: sqlite3.Connection) -> None:
+    """Take the write lock first, inside `with db:`, so a check and its write can't be split."""
+    db.execute("BEGIN IMMEDIATE")
+
+
 def get_db() -> Iterator[sqlite3.Connection]:
     """FastAPI dependency: one connection per request. Write inside `with db:`."""
     conn = connect()

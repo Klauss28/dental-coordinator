@@ -225,7 +225,7 @@ def process(db: sqlite3.Connection, payload, media: Media | None = None) -> int:
 async def _read_body(request: Request) -> bytes | None:
     """The raw body, or None when it is larger than the limit. Stops reading at the limit."""
     declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+    if declared.isdecimal() and int(declared) > MAX_BODY_BYTES:
         return None
     body = bytearray()
     async for chunk in request.stream():

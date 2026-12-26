@@ -22,22 +22,22 @@
       <form method="post" action="/cases/{{ case.id }}/quote/save">
         <input type="hidden" name="quote_id" value="{{ cur.id }}">
         <div class="scroll">
-        <table>
+        <table class="quote-lines">
           <thead><tr><th>Treatment</th><th class="num">Number</th><th class="num">Price each, €</th><th>Remove</th></tr></thead>
           <tbody>
           {% for line in q.lines %}
           <tr>
-            <td><input name="description" value="{{ line.description }}" maxlength="120" aria-label="Line {{ loop.index }}: text"></td>
-            <td><input class="qty" name="quantity" value="{{ line.quantity }}" inputmode="numeric" maxlength="2" aria-label="Line {{ loop.index }}: number"></td>
-            <td><input class="money" name="price" value="{{ line.price }}" inputmode="decimal" maxlength="12" aria-label="Line {{ loop.index }}: price each"></td>
+            <td data-label="Treatment"><input name="description" value="{{ line.description }}" maxlength="120" aria-label="Line {{ loop.index }}: text"></td>
+            <td data-label="Number"><input class="qty" name="quantity" value="{{ line.quantity }}" inputmode="numeric" maxlength="2" aria-label="Line {{ loop.index }}: number"></td>
+            <td data-label="Price each, €"><input class="money" name="price" value="{{ line.price }}" inputmode="decimal" maxlength="12" aria-label="Line {{ loop.index }}: price each"></td>
             <td><label class="check"><input type="checkbox" name="remove" value="{{ loop.index0 }}"><span>Remove</span></label></td>
           </tr>
           {% endfor %}
           {% for n in q.extra_rows %}
           <tr>
-            <td><input name="description" maxlength="120" aria-label="New line {{ loop.index }}: text"></td>
-            <td><input class="qty" name="quantity" inputmode="numeric" maxlength="2" aria-label="New line {{ loop.index }}: number"></td>
-            <td><input class="money" name="price" inputmode="decimal" maxlength="12" aria-label="New line {{ loop.index }}: price each"></td>
+            <td data-label="Treatment"><input name="description" maxlength="120" aria-label="New line {{ loop.index }}: text"></td>
+            <td data-label="Number"><input class="qty" name="quantity" inputmode="numeric" maxlength="2" aria-label="New line {{ loop.index }}: number"></td>
+            <td data-label="Price each, €"><input class="money" name="price" inputmode="decimal" maxlength="12" aria-label="New line {{ loop.index }}: price each"></td>
             <td></td>
           </tr>
           {% endfor %}

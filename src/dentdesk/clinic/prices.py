@@ -156,7 +156,8 @@ def language_name(lang: str) -> str:
 
 def create(db: sqlite3.Connection, user: User, entry: Entry) -> int:
     if db.execute(
-        "SELECT 1 FROM prices WHERE clinic_id = ? AND code = ?", (user.clinic_id, entry.code)
+        "SELECT 1 FROM prices WHERE clinic_id = ? AND code = ? COLLATE NOCASE",
+        (user.clinic_id, entry.code),
     ).fetchone():
         raise Refused(f"There is already an entry with the code '{entry.code}'.")
     cursor = db.execute(
@@ -195,7 +196,7 @@ def update(db: sqlite3.Connection, user: User, price_id: int, entry: Entry) -> b
     if not _differs(row, entry):
         return False
     clash = db.execute(
-        "SELECT 1 FROM prices WHERE clinic_id = ? AND code = ? AND id != ?",
+        "SELECT 1 FROM prices WHERE clinic_id = ? AND code = ? COLLATE NOCASE AND id != ?",
         (user.clinic_id, entry.code, price_id),
     ).fetchone()
     if clash:
@@ -404,7 +405,7 @@ def import_rows(db: sqlite3.Connection, user: User, rows: list[tuple[int, Entry]
     result = ImportResult()
     for _, entry in rows:
         existing = db.execute(
-            "SELECT * FROM prices WHERE clinic_id = ? AND code = ? COLLATE NOCASE",
+            "SELECT * FROM prices WHERE clinic_id = ? AND code = ? COLLATE NOCASE COLLATE NOCASE",
             (user.clinic_id, entry.code),
         ).fetchone()
         if existing is None:

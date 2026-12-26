@@ -13,7 +13,8 @@
     <strong>{{ user.clinic_name if user else "Dental desk" }}</strong>
     {% if user %}
     <nav aria-label="Main">
-      {% set links = [("/", "Board"), ("/calendar", "Calendar"), ("/prices", "Price folder"), ("/settings", "Settings"), ("/activity", "Activity")] %}
+      {% set links = [("/", "Board"), ("/calendar", "Calendar"), ("/prices", "Price folder"), ("/settings", "Settings")] %}
+      {% if user.is_dentist %}{% set links = links + [("/activity", "Activity")] %}{% endif %}
       {% if simulator_on %}{% set links = links + [("/simulator", "Patient's phone")] %}{% endif %}
       {% for path, label in links %}
       {% set here = request.url.path == path or (path != "/" and request.url.path.startswith(path)) or (path == "/" and request.url.path.startswith("/cases/")) %}

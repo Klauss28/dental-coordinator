@@ -8,11 +8,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import audit, auth, cases, config, outbox
 from ..clinic import plan, quotes, reminders
-from ..db import get_db
+from ..db import begin, get_db
+from ..money import whole_number
 from ..patient import links
 from ..web.render import page
 from . import file_routes, patient_data
-from .common import STALE, begin, last_in_id, parse_time, patient_label
+from .common import STALE, last_in_id, parse_time, patient_label
 
 router = APIRouter()
 router.include_router(file_routes.router)
@@ -214,7 +215,7 @@ def draft_action(
         with db:
             begin(db)
             if action == "discard":
-                outbox.discard(db, user, case_id, message_id)
+                links.withdraw_in(db, case_id, outbox.discard(db, user, case_id, message_id))
                 done = "discarded"
             elif action == "save":
                 outbox.edit_draft(db, case_id, message_id, text)
@@ -312,7 +313,7 @@ def change_wishes(
     chosen: dict[int, int | None] = {}
     for one in want:
         raw = quantities.get(one, "").strip()
-        if raw and not (raw.isdigit() and 1 <= int(raw) <= 32):
+        if raw and whole_number(raw, 1, 32) is None:
             return show(
                 request, db, user, case_id, error="A quantity is a number from 1 to 32.",
                 status=400, typed=typed,
@@ -333,18 +334,6 @@ def change_wishes(
         )
         audit.record(db, user.clinic_id, user.id, "edit_case", case_id)
     return _back(case_id, "saved", "#details")
-
-
-@router.post("/cases/{case_id}/quote/start")
-def start_quote(
-    case_id: int,
-    db: sqlite3.Connection = Depends(get_db),
-    user: auth.User = Depends(auth.current_user),
-):
-    case = cases.get(db, user.clinic_id, case_id)
-    with db:
-        quotes.draft_from_wishes(db, case)
-    return _back(case_id, "drafted", "#quote")
 
 
 @router.post("/cases/{case_id}/consent")
@@ -369,12 +358,18 @@ def consent(
 
 @router.post("/cases/{case_id}/link/make")
 def make_link(
+    request: Request,
     case_id: int,
     db: sqlite3.Connection = Depends(get_db),
     user: auth.User = Depends(auth.current_user),
 ):
     """A new link replaces the old ones. The patient gets it when a person approves the draft."""
     case = cases.get(db, user.clinic_id, case_id)
+    if case["stage"] == "closed":
+        return show(
+            request, db, user, case_id, status=409,
+            error="This case is closed, so a link would not work. Change the stage first.",
+        )  # fmt: skip
     with db:
         address = links.make(db, case)
         outbox.add_draft(

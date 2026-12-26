@@ -18,7 +18,7 @@ a { color:var(--brand); } small,.soft { color:var(--soft); } small { font-size:.
 table { border-collapse:collapse; width:100%; } th,td { padding:.5rem .75rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
 th { font-size:.875rem; color:var(--soft); } tbody tr:last-child td { border-bottom:0; } td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 tfoot td { font-weight:600; border-top:2px solid var(--line); }
-.tag { display:inline-block; padding:.05rem .5rem; border-radius:99px; font-size:.875rem; background:var(--back); white-space:nowrap; }
+.tag { display:inline-block; padding:.05rem .5rem; border-radius:.75rem; font-size:.875rem; background:var(--back); overflow-wrap:anywhere; }
 .good { color:var(--good); background:var(--good-b); } .warn { color:var(--warn); background:var(--warn-b); } .bad { color:var(--bad); background:var(--bad-b); }
 .note { padding:.6rem .9rem; border-radius:8px; margin:0 0 1rem; overflow-wrap:anywhere; }
 label { display:block; margin:.6rem 0 .2rem; font-weight:600; }
@@ -57,7 +57,7 @@ form.inline { display:inline; }
   .jump { display:none; }
 }
 .flagbox { border-left:5px solid var(--warn); background:var(--warn-b); } .flagbox.urgent { border-left-color:var(--bad); background:var(--bad-b); }
-.bubble { white-space:normal; } .bubble .said { margin:0; white-space:pre-wrap; } .bubble .bmeta { margin:.25rem 0 0; font-size:.8rem; color:var(--soft); white-space:normal; }
+.bubble:has(.said) { white-space:normal; } .bubble .said { margin:0; white-space:pre-wrap; } .bubble .bmeta { margin:.25rem 0 0; font-size:.8rem; color:var(--soft); white-space:normal; }
 .bubble.draft { border-style:dashed; } .bubble.gone { opacity:.75; }
 .casemain details { margin:.5rem 0; } .casemain summary { cursor:pointer; padding:.4rem 0; font-weight:600; }
 .casemain #conversation { scroll-margin-top:1rem; } #latest { scroll-margin-bottom:1rem; }
@@ -77,6 +77,13 @@ fieldset.choice { border:0; padding:0; margin:.6rem 0 0; } fieldset.choice legen
 .waitrow a { display:inline-block; padding:.35rem 0; }
 /* clinic */
 .plain-list { margin:.25rem 0; padding-left:1.25rem; }
+.quote-lines td:first-child { width:55%; }
+@media (max-width:640px) {
+  .quote-lines thead { position:absolute; left:-999px; }
+  .quote-lines tr { display:flex; flex-wrap:wrap; align-items:end; gap:.5rem; padding:.75rem; border-bottom:1px solid var(--line); }
+  .quote-lines td { border:0; padding:0; } .quote-lines td:first-child { width:100%; }
+  .quote-lines td[data-label]::before { content:attr(data-label); display:block; font-size:.875rem; color:var(--soft); }
+}
 input.qty { max-width:5rem; } input.money { max-width:8rem; }
 code { overflow-wrap:anywhere; }
 .visit-list { list-style:none; margin:0; padding:0; } .visit-list > li { padding:.6rem 0; border-bottom:1px solid var(--line); } .visit-list > li:last-child { border-bottom:0; } .visit-list p { margin:.2rem 0; }

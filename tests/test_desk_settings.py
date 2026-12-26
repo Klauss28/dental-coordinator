@@ -59,6 +59,8 @@ def test_the_dentist_changes_the_settings(db, sign_in):
     [
         {"xray_by": "post"},
         {"email": "not an email"},
+        {"email": ""},
+        {"retention_months": "²"},
         {"retention_months": "0"},
         {"retention_months": "241"},
         {"retention_months": "x"},

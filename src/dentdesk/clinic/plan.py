@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Protocol
 
 from .. import cases, config, outbox
+from ..money import whole_number
 from . import langs, reminders
 
 TZ = config.TIMEZONE
@@ -242,9 +243,9 @@ def _check_visit(
 ) -> tuple[datetime, int]:
     day = _parse_day(day_text, "The day")
     at = _parse_time(time_text)
-    if not minutes_text.strip().isdigit() or not 10 <= int(minutes_text) <= 600:
+    minutes = whole_number(minutes_text, 10, 600)
+    if minutes is None:
         raise Refused("The length is a number of minutes from 10 to 600.")
-    minutes = int(minutes_text)
     start = _local(day, at)
     end = _end(start, minutes)
     if start <= config.now():

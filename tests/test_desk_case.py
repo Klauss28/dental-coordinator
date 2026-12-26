@@ -1,5 +1,6 @@
 """The case page: reading, drafts, writing, stale pages, details, pictures, privacy box."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -374,3 +375,61 @@ def test_the_note_on_an_unreadable_message_is_shown(db, sign_in):
     with db:
         db.execute("UPDATE messages SET note = 'Not a text <b>' WHERE case_id = ?", (case["id"],))
     assert "Not a text &lt;b&gt;" in sign_in("desk.tirana").get(f"/cases/{case['id']}").text
+
+
+@pytest.mark.parametrize("odd", ["²", "٣²", "9" * 5000, "-1", "1.5"])
+def test_an_odd_number_is_refused_not_a_crash(db, sign_in, odd):
+    case = make_case(db)
+    dentist = sign_in("dentist.tirana")
+    base, price = f"/cases/{case['id']}", price_id(db, "implant")
+    wishes = {"price_id": price, "qty": odd, "want": price}
+    assert dentist.post(f"{base}/wishes", data=wishes).status_code == 400
+    visit = {"day": "2027-02-01", "at": "10:00", "minutes": odd[:5], "purpose": "first"}
+    assert dentist.post(f"{base}/visits", data=visit).status_code == 409
+    dentist.post(f"{base}/quote/start")
+    quote = db.execute("SELECT id FROM quotes").fetchone()["id"]
+    line = {"quote_id": quote, "description": "x", "quantity": odd, "price": "1"}
+    assert dentist.post(f"{base}/quote/save", data=line).status_code == 409
+    folder = {"quote_id": quote, "folder_price": price, "folder_quantity": odd[:5]}
+    assert dentist.post(f"{base}/quote/save", data=folder).status_code == 409
+
+
+def test_discarding_the_draft_with_a_link_ends_the_link(db, sign_in):
+    case = make_case(db)
+    desk = sign_in("desk.tirana")
+    desk.post(f"/cases/{case['id']}/link/make")
+    draft = db.execute("SELECT * FROM messages WHERE status = 'draft'").fetchone()
+    link = draft["text"].split("http://")[1].split()[0].split("/", 1)[1]
+    assert desk.get(f"/{link}").status_code == 200
+    desk.post(f"/cases/{case['id']}/drafts/{draft['id']}", data={"action": "discard"})
+    assert desk.get(f"/{link}").status_code == 404
+
+
+def test_no_link_for_a_closed_case(db, sign_in):
+    case = make_case(db)
+    with db:
+        cases.set_stage(db, case["id"], "closed")
+    answer = sign_in("desk.tirana").post(f"/cases/{case['id']}/link/make")
+    assert answer.status_code == 409 and "closed" in answer.text
+    assert db.execute("SELECT COUNT(*) FROM upload_links").fetchone()[0] == 0
+
+
+def test_the_page_shows_the_quote_as_it_was_sent(db, sign_in):
+    case = make_case(db, name="Demo Prima")
+    dentist, base = sign_in("dentist.tirana"), f"/cases/{case['id']}"
+    with db:
+        db.execute(
+            "INSERT INTO wishes (case_id, clinic_id, price_id, quantity) VALUES (?, ?, ?, 1)",
+            (case["id"], case["clinic_id"], price_id(db, "implant")),
+        )
+    dentist.post(f"{base}/quote/start")
+    page = dentist.get(base).text
+    fields = {
+        name: re.search(rf'name="{name}" value="([^"]+)"', page)[1]
+        for name in ("quote_id", "fingerprint")
+    }
+    assert dentist.post(f"{base}/quote/approve", data=fields).status_code == 303
+    details = {"name": "Demo Dopo", "language": "fr", "stage": "sent"}
+    dentist.post(f"{base}/details", data=details)
+    panel = dentist.get(base).text.split('id="quote"')[1].split("</section>")[0]
+    assert "Buongiorno Demo Prima" in panel and "Demo Dopo" not in panel

@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 from .. import audit, cases, config, outbox
 from ..auth import User
-from ..money import format_eur, parse_eur
+from ..money import format_eur, parse_eur, whole_number
 from . import langs
 
 VALID_DAYS = 60
@@ -242,11 +242,8 @@ def save(
             continue
         if len(description) > MAX_DESCRIPTION:
             errors.append(number + f"the text is longer than {MAX_DESCRIPTION} characters.")
-        if not quantity.strip():
-            count = 1
-        elif quantity.strip().isdigit() and 1 <= int(quantity) <= 99:
-            count = int(quantity)
-        else:
+        count = whole_number(quantity, 1, 99) if quantity.strip() else 1
+        if count is None:
             errors.append(number + "the quantity is a whole number from 1 to 99.")
             continue
         cents = None
@@ -264,11 +261,11 @@ def save(
         if entry is None:
             errors.append("That price entry is not in the folder any more.")
         else:
-            wanted = folder_quantity.strip() or "1"
-            if not (wanted.isdigit() and 1 <= int(wanted) <= 99):
+            wanted = whole_number(folder_quantity.strip() or "1", 1, 99)
+            if wanted is None:
                 errors.append("The quantity of the added line is a whole number from 1 to 99.")
             else:
-                kept.append((entry[f"name_{case['language']}"], int(wanted), entry["price_cents"]))
+                kept.append((entry[f"name_{case['language']}"], wanted, entry["price_cents"]))
     if len(kept) > MAX_LINES:
         errors.append(f"A quote has at most {MAX_LINES} lines.")
     note = note.replace("\r\n", "\n").strip()
@@ -385,6 +382,15 @@ def _no_number(db: sqlite3.Connection, case: sqlite3.Row, lines: list[sqlite3.Ro
     return names
 
 
+def _sent_text(db: sqlite3.Connection, quote: sqlite3.Row) -> str | None:
+    """What the patient really got. The name or the language may have changed since then."""
+    row = db.execute(
+        "SELECT text FROM messages WHERE quote_id = ? AND status = 'sent' ORDER BY id DESC LIMIT 1",
+        (quote["id"],),
+    ).fetchone()
+    return row["text"] if row else None
+
+
 def panel(db: sqlite3.Connection, case: sqlite3.Row) -> dict:
     """What clinic/_quote.html needs. The case page passes it on as `quote`."""
     current = latest(db, case["id"])
@@ -409,7 +415,7 @@ def panel(db: sqlite3.Connection, case: sqlite3.Row) -> dict:
         total_cents=total(lines),
         has_open_price=any(line["unit_price_cents"] is None for line in lines),
         fingerprint=fingerprint(case, current, lines),
-        preview=message_text(db, case, current, lines),
+        preview=_sent_text(db, current) or message_text(db, case, current, lines),
         problems=problems(current, lines) if is_draft else [],
         no_number=_no_number(db, case, lines) if is_draft else [],
         extra_rows=list(range(EXTRA_ROWS)),

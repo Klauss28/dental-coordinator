@@ -675,3 +675,12 @@ def test_the_demo_pictures_are_small_and_real_pngs():
     for path in found:
         data = path.read_bytes()
         assert len(data) < 100_000 and storage.media_type(data) == "image/png"
+
+
+def test_the_notice_says_how_x_rays_travel(db, visitor):
+    assert "non passa da WhatsApp" in visitor.get("/privacy/demo-tirana?lang=it").text
+    with db:
+        db.execute("UPDATE clinics SET xray_by = 'chat'")
+    page = visitor.get("/privacy/demo-tirana?lang=it").text
+    assert "non passa da WhatsApp" not in page and "passano da WhatsApp" in page
+    assert "{" not in page
