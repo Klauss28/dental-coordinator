@@ -118,27 +118,17 @@ def try_sentence(
 
     rows = prices.entries(db, user.clinic_id)
     by_id = {row["id"]: row for row in rows}
-    try:
-        found = words.match_prices(rows, text)
-    except NotImplementedError:
-        return _list(
-            request,
-            db,
-            user,
-            try_text=text,
-            error="The matching of words is not built yet, so nothing can be tried.",
-            status=501,
-        )
+    found = words.find(rows, text)
     matches = [
         {
             "entry": by_id[match.price_id],
             "quantity": match.quantity,
             "phrase": match.phrase,
         }
-        for match in found
+        for match in found.matches
         if match.price_id in by_id
     ]
-    return _list(request, db, user, try_text=text, matches=matches)
+    return _list(request, db, user, try_text=text, matches=matches, clash=found.ambiguous)
 
 
 @router.post("/prices/approve-all")

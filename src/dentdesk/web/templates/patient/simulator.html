@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Patient's phone · Dental desk{% endblock %}
+{% block content %}
+<h1>Patient's phone</h1>
+<p class="soft">This plays the phones of made-up patients. What you write here arrives like a WhatsApp message to your clinic's number.</p>
+<form class="box narrow" method="post" action="/simulator/new">
+  <h2>A new made-up patient</h2>
+  <label for="phone">Phone number (digits only)</label>
+  <input id="phone" name="phone" inputmode="numeric" value="{{ phone or '390000000099' }}" required>
+  <label for="text">First message</label>
+  <textarea id="text" name="text" required>{{ text or '' }}</textarea>
+  <div class="actions"><button type="submit">Send</button></div>
+</form>
+<h2>Patients of this clinic</h2>
+{% if patients %}
+<div class="scroll"><table>
+  <thead><tr><th>Phone</th><th>Name</th><th>Stage</th><th></th></tr></thead>
+  <tbody>
+  {% for p in patients %}
+  <tr><td>{{ p.phone }}</td><td>{{ p.name or "-" }}</td><td>{{ STAGES[p.stage] }}</td><td><a href="/simulator/{{ p.id }}">Open the phone</a></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="soft">Nobody has written yet.</p>
+{% endif %}
+{% endblock %}

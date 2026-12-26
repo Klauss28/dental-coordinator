@@ -327,9 +327,9 @@ def test_try_box_uses_the_matcher(db, sign_in, monkeypatch):
     def fake(entries, text):
         seen["names"] = {entry["code"] for entry in entries}
         seen["text"] = text
-        return [words.Match(price_id(db, "implant"), 2, "impianti")]
+        return words.Found([words.Match(price_id(db, "implant"), 2, "impianti")], False)
 
-    monkeypatch.setattr(words, "match_prices", fake)
+    monkeypatch.setattr(words, "find", fake)
     answer = sign_in("desk.tirana").post("/prices/try", data={"text": "voglio 2 impianti <b>"})
     assert answer.status_code == 200
     assert "Titanium implant" in answer.text and "impianti" in answer.text
@@ -338,11 +338,16 @@ def test_try_box_uses_the_matcher(db, sign_in, monkeypatch):
     assert "implant" in seen["names"] and "veneer" in seen["names"]
 
 
-def test_try_box_without_matcher_says_so(sign_in):
-    answer = sign_in("desk.tirana").post("/prices/try", data={"text": "ciao"})
-    assert "not built yet" in answer.text
+def test_try_box_with_the_real_matcher(sign_in):
+    desk = sign_in("desk.tirana")
+    answer = desk.post("/prices/try", data={"text": "Quanto costano 3 impianti?"})
+    assert "Titanium implant" in answer.text and "Number: 3" in answer.text
+    assert "Nothing matches" in desk.post("/prices/try", data={"text": "ciao"}).text
 
 
-def test_try_box_no_match(db, sign_in, monkeypatch):
-    monkeypatch.setattr(words, "match_prices", lambda entries, text: [])
-    assert "Nothing matches" in sign_in("desk.tirana").post("/prices/try", data={"text": "x"}).text
+def test_try_box_says_when_two_entries_share_the_word(db, sign_in):
+    with db:
+        db.execute("UPDATE prices SET words_it = words_it || ', impianti' WHERE code = 'veneer'")
+    answer = sign_in("desk.tirana").post("/prices/try", data={"text": "Quanto costano 3 impianti?"})
+    assert "belong to two entries" in answer.text
+    assert "Nothing matches" not in answer.text and "Number: 3" not in answer.text

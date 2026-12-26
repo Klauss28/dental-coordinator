@@ -367,3 +367,10 @@ def test_a_new_upload_link_goes_into_a_draft_in_the_patients_language(
     browser.post(f"/cases/{case['id']}/link/withdraw")
     assert calls[-1] == ("withdraw", case["id"])
     assert len(activity(db, "make_link")) == 1 and len(activity(db, "withdraw_link")) == 1
+
+
+def test_the_note_on_an_unreadable_message_is_shown(db, sign_in):
+    case = make_case(db)
+    with db:
+        db.execute("UPDATE messages SET note = 'Not a text <b>' WHERE case_id = ?", (case["id"],))
+    assert "Not a text &lt;b&gt;" in sign_in("desk.tirana").get(f"/cases/{case['id']}").text

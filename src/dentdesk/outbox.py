@@ -165,7 +165,8 @@ def send_price_answer(db: sqlite3.Connection, case: sqlite3.Row, items: list[Pri
 def _price_line(entry: sqlite3.Row, quantity: int | None, language: str) -> str:
     name = entry[f"name_{language}"]
     unit = notices.UNITS[language][entry["unit"]]
-    line = f"{name}: {format_eur(entry['price_cents'], language)} {unit}"
+    colon = " :" if language == "fr" else ":"
+    line = f"{name}{colon} {format_eur(entry['price_cents'], language)} {unit}"
     if quantity and quantity > 1:
         total = format_eur(entry["price_cents"] * quantity, language)
         line += f" ({quantity} × = {total})"

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Dental coordinator{% endblock %}
+{% block header %}
+<header class="patient-head"><strong>Dental coordinator</strong></header>
+{% endblock %}
+{% block content %}
+<div class="patient-page">
+  {% for code, text in messages %}
+  <p class="note warn" lang="{{ code }}">{{ text }}</p>
+  {% endfor %}
+</div>
+{% endblock %}

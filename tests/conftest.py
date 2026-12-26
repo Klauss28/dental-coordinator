@@ -14,6 +14,8 @@ PNG = bytes.fromhex(
 )
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32 + b"\xff\xd9"
 
+auth._SCRYPT["n"] = 2**4  # cheap passwords keep the suite quick
+
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch, tmp_path):
@@ -30,7 +32,6 @@ def clean_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("DENTDESK_DB", str(tmp_path / "test.db"))
     monkeypatch.setenv("DENTDESK_FILES", str(tmp_path / "files"))
     monkeypatch.setenv("DENTDESK_TODAY", "2026-12-28")
-    monkeypatch.setitem(auth._SCRYPT, "n", 2**4)  # cheap passwords keep the suite quick
 
 
 @pytest.fixture

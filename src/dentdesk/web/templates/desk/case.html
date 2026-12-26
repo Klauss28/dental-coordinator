@@ -3,6 +3,7 @@
 {% macro bubble(m) %}
 <div class="bubble{% if m.direction == 'out' %} out{% endif %}{% if m.status == 'draft' %} draft{% endif %}{% if m.status == 'discarded' %} gone{% endif %}">
   <p class="said">{{ m.text }}</p>
+  {% if m.direction == 'in' and m.note %}<p class="note warn">{{ m.note }}</p>{% endif %}
   <p class="bmeta"><time datetime="{{ m.at }}">{{ m.at|time }}</time> · {{ m.who }}{% if m.kind != 'chat' and m.direction == 'out' %} · {{ m.kind_word }}{% endif %}</p>
 </div>
 {% endmacro %}

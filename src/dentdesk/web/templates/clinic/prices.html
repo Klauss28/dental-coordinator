@@ -106,6 +106,7 @@
     <div class="actions"><button type="submit">Try it</button></div>
   </form>
   {% if matches is not none %}
+    {% if clash %}<p class="note warn">Some of these words belong to two entries, so no automatic answer goes out. Give each entry its own words.</p>{% endif %}
     {% if matches %}
     <ul>
       {% for m in matches %}
@@ -116,7 +117,7 @@
       </li>
       {% endfor %}
     </ul>
-    {% else %}
+    {% elif not clash %}
     <p class="note warn">Nothing matches. This question would wait for the desk.</p>
     {% endif %}
   {% endif %}
