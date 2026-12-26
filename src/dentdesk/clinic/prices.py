@@ -405,7 +405,7 @@ def import_rows(db: sqlite3.Connection, user: User, rows: list[tuple[int, Entry]
     result = ImportResult()
     for _, entry in rows:
         existing = db.execute(
-            "SELECT * FROM prices WHERE clinic_id = ? AND code = ? COLLATE NOCASE COLLATE NOCASE",
+            "SELECT * FROM prices WHERE clinic_id = ? AND code = ? COLLATE NOCASE",
             (user.clinic_id, entry.code),
         ).fetchone()
         if existing is None:
