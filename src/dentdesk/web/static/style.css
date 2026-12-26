@@ -29,3 +29,10 @@ button,.button { display:inline-block; min-height:2.75rem; padding:.5rem 1rem; f
 .actions { display:flex; flex-wrap:wrap; gap:.6rem; margin:.8rem 0 0; }
 form.inline { display:inline; }
 .bubble { width:fit-content; max-width:min(36rem,92%); padding:.55rem .85rem; margin:.5rem 0; border-radius:10px; background:var(--paper); border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; } .bubble.out { margin-left:auto; background:var(--brand-b); }
+/* clinic */
+.plain-list { margin:.25rem 0; padding-left:1.25rem; }
+input.qty { max-width:5rem; } input.money { max-width:8rem; }
+code { overflow-wrap:anywhere; }
+.visit-list { list-style:none; margin:0; padding:0; } .visit-list > li { padding:.6rem 0; border-bottom:1px solid var(--line); } .visit-list > li:last-child { border-bottom:0; } .visit-list p { margin:.2rem 0; }
+.agenda { list-style:none; margin:0; padding:0; } .agenda li { display:flex; gap:.9rem; padding:.55rem 0; border-bottom:1px solid var(--line); } .agenda li:last-child { border-bottom:0; } .agenda .when { flex:none; min-width:6.5rem; font-variant-numeric:tabular-nums; font-weight:600; }
+details.card summary { cursor:pointer; font-weight:600; }
