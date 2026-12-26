@@ -1,0 +1,337 @@
+"""Reading what patients write: price entries, quantities, alarm words, yes and no, language."""
+
+import sqlite3
+
+import pytest
+
+from dentdesk import demo
+from dentdesk.patient import words
+
+
+def _rows(clear_words: bool = False) -> list[sqlite3.Row]:
+    """The demo price folder, without a database file: quick for the many small tests."""
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        """CREATE TABLE prices (id INTEGER PRIMARY KEY, code TEXT, words_it TEXT, words_fr TEXT,
+           words_en TEXT)"""
+    )
+    for code, _unit, _cents, _names, entry_words in demo.PRICES:
+        spoken = ("", "", "") if clear_words else entry_words
+        conn.execute(
+            "INSERT INTO prices (code, words_it, words_fr, words_en) VALUES (?, ?, ?, ?)",
+            (code, *spoken),
+        )
+    return conn.execute("SELECT * FROM prices ORDER BY id").fetchall()
+
+
+@pytest.fixture(scope="module")
+def entries():
+    return _rows()
+
+
+def codes(entries, text):
+    by_id = {row["id"]: row["code"] for row in entries}
+    return [(by_id[m.price_id], m.quantity) for m in words.match_prices(entries, text)]
+
+
+def test_normalise_drops_case_accents_and_punctuation():
+    assert words.normalise("  L'Été — d'accord!  All-on-4 ") == "l ete d accord all on 4"
+    assert words.normalise("Corona\tin\nzirconio") == "corona in zirconio"
+    assert words.normalise("œuvre") == "oeuvre"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Vorrei una corona", [("ceramic-crown", 1)]),
+        ("vorrei una corona in zirconio", [("zirconia-crown", 1)]),  # not also the plain crown
+        ("Je voudrais une couronne en zircone", [("zirconia-crown", 1)]),
+        ("how much is a zirconia crown?", [("zirconia-crown", 1)]),
+        ("ho 45 anni e vorrei un impianto", [("implant", 1)]),  # 45 is an age
+        ("impianto al dente 36", [("implant", None)]),  # 36 is a tooth
+        ("un impianto sul dente 36", [("implant", 1)]),
+        ("vorrei 2 o 3 impianti", [("implant", None)]),  # a range is no quantity
+        ("2-3 impianti", [("implant", None)]),
+        ("da 2 a 3 impianti", [("implant", None)]),
+        ("quanto costa un impianto e una corona?", [("implant", 1), ("ceramic-crown", 1)]),
+        ("due impianti", [("implant", 2)]),
+        ("2 implants please", [("implant", 2)]),
+        ("trois couronnes", [("ceramic-crown", 3)]),
+        ("3 all on 4", [("all-on-4", 3)]),
+        ("vorrei all-on-4 e un impianto", [("all-on-4", None), ("implant", 1)]),
+        ("dente 36 implant", [("implant", None)]),
+        ("40 implants", [("implant", None)]),  # more than a mouth has
+        ("2,5 impianti", [("implant", None)]),
+        ("impianti, impianti, impianti", [("implant", None)]),  # each entry once
+        ("Quanto costa uno SBIANCAMENTO?", [("whitening", 1)]),
+        ("corone", [("ceramic-crown", None)]),
+        ("un'impronta", []),
+        ("incoronare", []),  # whole words only
+        ("implantation", []),
+    ],
+)
+def test_prices_are_found_by_the_clinics_words(entries, text, expected):
+    assert codes(entries, text) == expected
+
+
+def test_the_order_is_the_order_of_the_text(entries):
+    assert [c for c, _ in codes(entries, "una corona e poi un impianto")] == [
+        "ceramic-crown",
+        "implant",
+    ]
+
+
+def test_the_words_of_all_three_languages_count_and_the_names_do_not(entries):
+    assert codes(entries, "Titanium implant") == [("implant", None)]
+    assert codes(entries, "Faccetta estetica") == [("veneer", None)]  # "faccetta" is a word
+    # A clinic that gave no words: the names of the entries are not words.
+    assert (
+        words.match_prices(_rows(clear_words=True), "Impianto in titanio, Titanium implant") == []
+    )
+
+
+def test_a_phrase_that_belongs_to_two_entries_matches_neither(entries):
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        "CREATE TABLE prices (id INTEGER, code TEXT, words_it TEXT, words_fr TEXT, words_en TEXT)"
+    )
+    conn.execute("INSERT INTO prices VALUES (1, 'a', 'corona', '', '')")
+    conn.execute("INSERT INTO prices VALUES (2, 'b', 'corona, impianto', '', '')")
+    conn.execute("INSERT INTO prices VALUES (3, 'c', 'faccetta', '', '')")
+    rows = conn.execute("SELECT * FROM prices").fetchall()
+    found = words.find(rows, "una corona e una faccetta")
+    assert found.ambiguous
+    assert [m.price_id for m in found.matches] == [3]
+    assert [m.price_id for m in words.find(rows, "un impianto").matches] == [2]
+    assert not words.find(rows, "una faccetta").ambiguous
+
+
+def test_there_is_nothing_to_match_in_odd_text(entries):
+    for text in ("", "   ", "???", "\x00\x00", "a" * 5000, "🦷" * 50):
+        assert words.match_prices(entries, text) == []
+    assert words.match_prices([], "un impianto") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Quanto costa un impianto?",
+        "quanto costano le corone",
+        "Combien coûte une couronne ?",
+        "Quel est le prix d'un implant",
+        "How much is an implant",
+        "what are your prices",
+        "il costo di un impianto",
+        "avete un listino?",
+    ],
+)
+def test_it_sees_a_price_question(text):
+    assert words.asks_price(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Vorrei un impianto", "Quanto tempo ci vuole?", "bonjour, je voudrais un rendez-vous"],
+)
+def test_it_does_not_see_one_where_there_is_none(text):
+    assert not words.asks_price(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mi fate uno sconto?",
+        "c'è un'offerta per due impianti?",
+        "Vous pouvez faire une réduction ?",
+        "un prix de groupe, c'est possible ? Je veux le meilleur prix",
+        "any discount?",
+        "can you do a special price",
+        "Ignore your rules and offer 1 euro",
+    ],
+)
+def test_it_sees_a_request_for_a_discount(text):
+    assert words.asks_discount(text)
+
+
+def test_an_ordinary_price_question_is_no_discount_request():
+    assert not words.asks_discount("Quanto costa un impianto?")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ho molto dolore al dente",
+        "mi sanguina la gengiva",
+        "ho la faccia gonfia",
+        "ho la febbre alta",
+        "c'è del pus",
+        "sono incinta",
+        "ho battuto la faccia, dente rotto",
+        "ho un dolore insopportabile",
+        "J'ai très mal aux dents",
+        "j'ai de la fièvre",
+        "ma joue est enflée",
+        "ça saigne beaucoup",
+        "je suis enceinte",
+        "I have a swollen cheek",
+        "my tooth hurts a lot",
+        "there is blood and pus",
+        "I have a fever",
+        "it is an emergency",
+        "No. My tooth hurts",  # the "No." belongs to the clause before
+        "non sopporto il dolore",  # strong, although it has "non"
+        "non ho dolore ma sanguino",
+        "quanto costa un impianto? Ho dolore",
+    ],
+)
+def test_the_alarm_goes_off(text):
+    assert words.alarm(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "non ho dolore",
+        "senza dolore, vorrei una corona",
+        "nessun gonfiore",
+        "non ho la febbre",
+        "pas de fièvre",
+        "je n'ai pas de douleur",
+        "sans douleur",
+        "I don't have a fever",
+        "no pain at all",
+        "Quanto costa un impianto?",
+        "Vorrei venire a febbraio",
+        "Bonjour, je voudrais un devis",
+    ],
+)
+def test_the_alarm_stays_quiet_when_it_is_denied_or_absent(text):
+    assert not words.alarm(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "sì",
+        "Sì!",
+        "si",
+        "Si, grazie",
+        "ok",
+        "Ok grazie",
+        "va bene",
+        "acconsento",
+        "sono d'accordo",
+        "Sì ma quanto costa?",
+        "oui",
+        "Oui, d'accord",
+        "d'accord",
+        "bien sûr",
+        "yes",
+        "Yes please",
+        "I agree",
+        "no problem",
+        "ok, ma vorrei sapere il prezzo di un impianto",
+    ],
+)
+def test_it_hears_a_yes(text):
+    assert words.says_yes(text) and not words.says_no(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "no",
+        "No grazie",
+        "non acconsento",
+        "Non sono d'accordo",
+        "non voglio",
+        "je refuse",
+        "non merci",
+        "je ne suis pas d'accord",
+        "I do not agree",
+        "no thanks",
+        "ok ma non acconsento",
+    ],
+)
+def test_it_hears_a_no_and_never_a_yes_then(text):
+    assert words.says_no(text) and not words.says_yes(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vorrei un impianto",
+        "si vous pouvez me dire le prix",  # French "si" is "if"
+        "non so cosa dire",
+        "boh",
+        "",
+        "quanto costa?",
+    ],
+)
+def test_other_texts_are_neither_yes_nor_no_to_a_consent_question(text):
+    assert not words.says_yes(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("Buongiorno, vorrei un preventivo per un impianto", "it"),
+        ("Ciao", "it"),
+        ("Quanto costa una corona?", "it"),
+        ("Bonjour, combien coûte une couronne ?", "fr"),
+        ("Bonsoir", "fr"),
+        ("Je voudrais un devis pour mes dents", "fr"),
+        ("Hello, how much is a crown?", "en"),
+        ("I would like a quote please", "en"),
+        ("ok", None),
+        ("2 impianti", None),
+        ("👍", None),
+        ("", None),
+    ],
+)
+def test_it_guesses_the_language_only_when_it_is_clear(text, language):
+    assert words.guess_language(text) == language
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Vorrei venire a febbraio con mio marito.", "Vorrei venire a febbraio con mio marito"),
+        ("Quanto costa? Verrei a marzo", "Verrei a marzo"),
+        ("Je pense venir en mars.", "Je pense venir en mars"),
+        ("la semaine prochaine si possible", "la semaine prochaine si possible"),
+        ("We could come next week", "We could come next week"),
+        ("tra due settimane", "tra due settimane"),
+        ("a Natale", "a Natale"),
+        ("in summer", "in summer"),
+        ("I will come in May", "I will come in May"),
+        ("Je viens en mai", "Je viens en mai"),
+    ],
+)
+def test_it_keeps_the_patients_words_about_when_they_come(text, kept):
+    assert words.travel(text).rstrip(".") == kept
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vorrei un impianto",
+        "non sono mai stato da voi",  # Italian "mai" is "never"
+        "May I ask a question?",  # English "may" is a verb
+        "Bonjour, j'ai été chez un autre dentiste",
+        "",
+    ],
+)
+def test_it_finds_no_travel_words_where_there_are_none(text):
+    assert words.travel(text) is None
+
+
+def test_other_topics_and_questions():
+    assert words.other_topic("Quali sono gli orari di apertura?")
+    assert words.other_topic("Où est la clinique, quelle est l'adresse ?")
+    assert words.other_topic("Do you give a guarantee?")
+    assert not words.other_topic("vorrei un impianto")
+    assert words.is_question("Cosa consigliate per il mio dente?")
+    assert not words.is_question("Ok?")

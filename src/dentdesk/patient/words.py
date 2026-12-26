@@ -86,7 +86,13 @@ def _quantity(tokens: list[str], start: int) -> int | None:
     if tokens[start - 1].isdigit():
         if before in _TOOTH_WORDS or before.isdigit():
             return None
-    if before in _RANGE_WORDS and start >= 3 and _is_number_like(tokens[start - 3]):
+    articles = {"un", "uno", "una", "une", "a", "an"}  # "4 e un impianto" is no range
+    if (
+        before in _RANGE_WORDS
+        and start >= 3
+        and _is_number_like(tokens[start - 3])
+        and tokens[start - 1] not in articles
+    ):
         return None
     return value
 
@@ -236,7 +242,7 @@ _ALARM_EXACT = {
 }  # fmt: skip
 _ALARM_STEMS = (
     "dolor", "sangu", "emorragi", "saign", "bleed", "gonfi", "gonfl", "enfl", "swell", "swol",
-    "ascess", "absces", "febbr", "fievr", "fever", "infez", "infett", "infect", "traum",
+    "ascess", "absces", "febbre", "febbri", "fievr", "fever", "infez", "infett", "infect", "traum",
     "injur", "accident", "incident", "cadut", "caduto", "scheggi", "fractur", "frattur",
     "incint", "gravidan", "enceinte", "grossesse", "pregnan", "respir", "breath", "soffoc",
     "etouff", "choke", "chok", "svenu", "svenim", "evanou", "faint", "ospedal", "hospital",

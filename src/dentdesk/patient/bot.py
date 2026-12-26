@@ -466,7 +466,7 @@ def _reply(
         parts.append(texts["greeting"].format(clinic=clinic["name"]))
     if in_files:
         parts.append(texts["picture"])
-    if needs_person or (later and not in_files):
+    if needs_person or declined or (later and not in_files):
         parts.append(texts["neutral"])
     if later or declined:
         return parts
