@@ -163,6 +163,7 @@ def message_text(
 
 def _new_quote(db: sqlite3.Connection, case: sqlite3.Row, version: int, note: str = "") -> int:
     until = (config.today() + timedelta(days=VALID_DAYS)).isoformat()
+    until = max(until, case["leave_on"] or "")  # a known trip is covered
     return db.execute(
         """INSERT INTO quotes (clinic_id, case_id, version, note, valid_until, created_at)
            VALUES (?, ?, ?, ?, ?, ?)""",
@@ -339,6 +340,8 @@ def approve(
             db, case, text, kind="quote", author="person", quote_id=quote_id
         )
         outbox.approve_and_send(db, user, case["id"], message_id)
+        if not case["urgent"]:  # a waiting answer about pain stays
+            outbox.drop_old_replies(db, case["id"])  # "we are preparing your quote" is over
     except outbox.NotAllowed as error:
         raise Refused(str(error)) from error
     cases.advance(db, case["id"], "sent")

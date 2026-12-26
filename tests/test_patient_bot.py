@@ -53,7 +53,7 @@ def test_the_longest_phrase_wins(db):
 
 def test_a_clear_number_gives_the_total(db):
     say(db, "quanto costano due impianti?")
-    assert "2 × = 900 €" in delivered(db)[0]
+    assert "2 × 450 € = 900 €" in delivered(db)[0]
 
 
 def test_an_age_or_a_tooth_number_is_no_quantity(db):

@@ -71,7 +71,7 @@ def test_prices_go_out_by_themselves_with_the_amounts_of_the_folder(db):
     with db:
         outbox.send_price_answer(db, case, [PriceItem(price_id(db, "implant"), 2)])
     (text,) = delivered(db)
-    assert "Impianto in titanio: 450 € a dente (2 × = 900 €)" in text
+    assert "Impianto in titanio: 450 € a dente (2 × 450 € = 900 €)" in text
     assert "/privacy/demo-tirana?lang=it" in text
 
 

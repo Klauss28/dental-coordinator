@@ -399,3 +399,31 @@ def test_text_in_a_quote_is_escaped(db):
     )
     assert "<img src=x" not in html and "<b>hi</b>" not in html
     assert "&lt;img src=x" in html
+
+
+@pytest.mark.parametrize(("urgent", "status"), [(0, "discarded"), (1, "draft")])
+def test_sending_the_quote_drops_the_reply_that_says_it_is_coming(db, sign_in, urgent, status):
+    case, quote_id = started(db)
+    set_lines(db, quote_id, [("A", 1, 100)])
+    with db:
+        db.execute("UPDATE cases SET urgent = ? WHERE id = ?", (urgent, case["id"]))
+        waiting = outbox.add_draft(db, case, "Il dentista sta preparando il preventivo.")
+        written = outbox.add_draft(db, case, "Written by a person", author="person")
+    assert approve(sign_in("dentist.tirana"), db, case, quote_id).status_code == 303
+    states = dict(db.execute("SELECT id, status FROM messages").fetchall())
+    assert (states[waiting], states[written]) == (status, "draft")
+    assert len(delivered(db)) == 1
+
+
+@pytest.mark.parametrize(("leave", "until"), [(120, 120), (10, quotes.VALID_DAYS), (None, 60)])
+def test_a_new_quote_is_valid_until_the_trip_is_over(db, leave, until):
+    case = make_case(db)
+    if leave:
+        with db:
+            db.execute(
+                "UPDATE cases SET arrive_on = ?, leave_on = ? WHERE id = ?",
+                (in_days(leave - 5), in_days(leave), case["id"]),
+            )
+    with db:
+        quotes.draft_from_wishes(db, fresh(db, case))
+    assert quotes.latest(db, case["id"])["valid_until"] == in_days(until)

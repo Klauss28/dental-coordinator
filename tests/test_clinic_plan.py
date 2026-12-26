@@ -2,7 +2,7 @@
 
 import pytest
 
-from conftest import make_case
+from conftest import make_case, user
 from dentdesk import cases, config, outbox
 from dentdesk.clinic import plan
 
@@ -384,3 +384,25 @@ def test_visit_panel_html_is_escaped(db):
     html = templates.get_template("clinic/_plan.html").render(case=case, plan=plan.panel(db, case))
     assert "<script>x" not in html and "&lt;script&gt;" in html
     assert config.today()
+
+
+def test_the_plan_warns_when_the_quote_ends_before_the_trip(db, sign_in):
+    case = make_case(db)
+    with db:
+        db.execute(
+            "INSERT INTO quotes (clinic_id, case_id, version, status, valid_until, created_at, "
+            "approved_by, approved_at) VALUES (?, ?, 1, 'approved', '2027-02-10', ?, ?, ?)",
+            (
+                case["clinic_id"],
+                case["id"],
+                config.stamp(),
+                user(db, "dentist.tirana").id,
+                config.stamp(),
+            ),
+        )
+    desk, warning = sign_in("desk.tirana"), "before this trip is over"
+    assert warning not in desk.get(f"/cases/{case['id']}").text
+    add(db, case, "2027-02-10")
+    assert warning not in desk.get(f"/cases/{case['id']}").text
+    add(db, case, "2027-02-11")
+    assert warning in desk.get(f"/cases/{case['id']}").text

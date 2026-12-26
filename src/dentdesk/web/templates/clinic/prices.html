@@ -57,21 +57,21 @@
 <h2>Entries ({{ rows|length }})</h2>
 {% if rows %}
 <div class="scroll">
-<table>
+<table class="stack">
   <thead><tr><th>Entry</th><th class="num">Price</th><th>Words patients use</th><th>State</th><th>Actions</th></tr></thead>
   <tbody>
   {% for row in rows %}
   <tr>
     <td><strong>{{ row.name_en }}</strong><br><small>{{ row.name_it }} · {{ row.name_fr }}</small><br><small class="soft">code {{ row.code }}</small></td>
-    <td class="num">{{ row.price_cents|eur }}<br><small>{{ units[row.unit] }}</small></td>
-    <td>
+    <td class="num" data-label="Price">{{ row.price_cents|eur }}<br><small>{{ units[row.unit] }}</small></td>
+    <td data-label="Words patients use">
       {% for lang in ("it", "fr", "en") %}
       <div><small><strong>{{ lang|upper }}</strong>
         {% if words[row.id][lang] %}{{ words[row.id][lang]|join(", ") }}{% else %}<span class="tag warn">no words</span>{% endif %}
       </small></div>
       {% endfor %}
     </td>
-    <td>
+    <td data-label="State">
       {% if row.approved_by %}<span class="tag good">Answers patients</span>{% else %}<span class="tag warn">Waits for a dentist</span>{% endif %}
     </td>
     <td>

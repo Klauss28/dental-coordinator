@@ -10,6 +10,10 @@
     </div>
   </form>
 
+  {% if plan.quote_ends %}
+  <p class="note warn">The quote is valid until {{ plan.quote_ends|day }}, before this trip is over. If the price still holds, make a new version of the quote with a later date.</p>
+  {% endif %}
+
   <h3>Visits</h3>
   {% if plan.visits %}
   <ul class="visit-list">

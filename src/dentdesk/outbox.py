@@ -180,7 +180,7 @@ def _price_line(entry: sqlite3.Row, quantity: int | None, language: str) -> str:
     line = f"{name}{colon} {format_eur(entry['price_cents'], language)} {unit}"
     if quantity and quantity > 1:
         total = format_eur(entry["price_cents"] * quantity, language)
-        line += f" ({quantity} × = {total})"
+        line += f" ({quantity} × {format_eur(entry['price_cents'], language)} = {total})"
     return line
 
 

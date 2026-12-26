@@ -65,11 +65,11 @@
       </form>
     {% else %}
       <div class="scroll">
-      <table>
+      <table class="stack">
         <thead><tr><th>Treatment</th><th class="num">Number</th><th class="num">Price each</th><th class="num">Sum</th></tr></thead>
         <tbody>
         {% for line in q.lines %}
-        <tr><td>{{ line.description }}</td><td class="num">{{ line.quantity }}</td><td class="num">{{ line.price_cents|eur(case.language) if line.price_cents is not none else "-" }}</td><td class="num">{{ line.sum_cents|eur(case.language) if line.sum_cents is not none else "-" }}</td></tr>
+        <tr><td>{{ line.description }}</td><td class="num" data-label="Number">{{ line.quantity }}</td><td class="num" data-label="Price each">{{ line.price_cents|eur(case.language) if line.price_cents is not none else "-" }}</td><td class="num" data-label="Sum">{{ line.sum_cents|eur(case.language) if line.sum_cents is not none else "-" }}</td></tr>
         {% endfor %}
         </tbody>
       </table>

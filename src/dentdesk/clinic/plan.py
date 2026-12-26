@@ -436,11 +436,17 @@ def panel(db: sqlite3.Connection, case: sqlite3.Row) -> dict:
         "ORDER BY id DESC LIMIT 1",
         (case["id"],),
     ).fetchone()
+    ends = max([case["leave_on"] or "", *(visit["day"] for visit in visits)])
+    quote = db.execute(
+        "SELECT valid_until FROM quotes WHERE case_id = ? AND status = 'approved'", (case["id"],)
+    ).fetchone()
+    until = quote["valid_until"] if quote else None
     stale = False
     if last_sent is not None:
         stale = not visits or last_sent["text"] != dates_text(db, case)
     return {
         "case_id": case["id"],
+        "quote_ends": until if until and until < ends else None,
         "arrive_on": case["arrive_on"] or "",
         "leave_on": case["leave_on"] or "",
         "travel_text": case["travel_text"],
