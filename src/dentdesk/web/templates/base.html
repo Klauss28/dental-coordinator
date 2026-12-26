@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{% block lang %}en{% endblock %}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dental desk{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  {% block header %}
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <strong>{{ user.clinic_name if user else "Dental desk" }}</strong>
+    {% if user %}
+    <nav aria-label="Main">
+      {% set links = [("/", "Board"), ("/calendar", "Calendar"), ("/prices", "Price folder"), ("/settings", "Settings"), ("/activity", "Activity")] %}
+      {% if simulator_on %}{% set links = links + [("/simulator", "Patient's phone")] %}{% endif %}
+      {% for path, label in links %}
+      {% set here = request.url.path == path or (path != "/" and request.url.path.startswith(path)) or (path == "/" and request.url.path.startswith("/cases/")) %}
+      <a href="{{ path }}"{% if here %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form class="signout" method="post" action="/logout">
+      <span class="soft">{{ user.name }} ({{ "dentist" if user.is_dentist else "desk" }})</span>
+      <button class="plain small" type="submit">Sign out</button>
+    </form>
+    {% endif %}
+  </header>
+  {% if user %}<p class="demo">Made-up patients only. Nothing leaves this computer: WhatsApp and the calendar are stand-ins.{% if fixed_day %} The date is set to {{ fixed_day|day }}.{% endif %}</p>{% endif %}
+  {% endblock %}
+  <main id="main">
+    {% if error %}<p class="note bad" role="alert">{{ error }}</p>{% endif %}
+    {% if notice %}<p class="note good" role="status">{{ notice }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
