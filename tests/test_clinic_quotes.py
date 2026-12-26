@@ -3,7 +3,7 @@
 import pytest
 
 from conftest import make_case, price_id, user
-from dentdesk import cases, outbox
+from dentdesk import cases, notices, outbox
 from dentdesk.clinic import quotes
 from test_clinic_support import in_days, wish
 
@@ -401,17 +401,17 @@ def test_text_in_a_quote_is_escaped(db):
     assert "&lt;img src=x" in html
 
 
-@pytest.mark.parametrize(("urgent", "status"), [(0, "discarded"), (1, "draft")])
-def test_sending_the_quote_drops_the_reply_that_says_it_is_coming(db, sign_in, urgent, status):
+def test_sending_the_quote_drops_only_the_reply_that_says_it_is_coming(db, sign_in):
     case, quote_id = started(db)
     set_lines(db, quote_id, [("A", 1, 100)])
+    coming = notices.QUOTE_COMING[case["language"]]
     with db:
-        db.execute("UPDATE cases SET urgent = ? WHERE id = ?", (urgent, case["id"]))
-        waiting = outbox.add_draft(db, case, "Il dentista sta preparando il preventivo.")
-        written = outbox.add_draft(db, case, "Written by a person", author="person")
+        old = outbox.add_draft(db, case, f"Grazie per l'immagine.\n\n{coming}")
+        consent = outbox.add_draft(db, case, "È d'accordo che usiamo i suoi dati?")
+        written = outbox.add_draft(db, case, coming, author="person")
     assert approve(sign_in("dentist.tirana"), db, case, quote_id).status_code == 303
     states = dict(db.execute("SELECT id, status FROM messages").fetchall())
-    assert (states[waiting], states[written]) == (status, "draft")
+    assert (states[old], states[consent], states[written]) == ("discarded", "draft", "draft")
     assert len(delivered(db)) == 1
 
 

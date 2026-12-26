@@ -7,7 +7,7 @@ import json
 import sqlite3
 from datetime import date, timedelta
 
-from .. import audit, cases, config, outbox
+from .. import audit, cases, config, notices, outbox
 from ..auth import User
 from ..money import format_eur, parse_eur, whole_number
 from . import langs
@@ -340,8 +340,8 @@ def approve(
             db, case, text, kind="quote", author="person", quote_id=quote_id
         )
         outbox.approve_and_send(db, user, case["id"], message_id)
-        if not case["urgent"]:  # a waiting answer about pain stays
-            outbox.drop_old_replies(db, case["id"])  # "we are preparing your quote" is over
+        # "We are preparing your quote" is over. Any other waiting reply stays.
+        outbox.drop_replies_saying(db, case["id"], notices.QUOTE_COMING[case["language"]])
     except outbox.NotAllowed as error:
         raise Refused(str(error)) from error
     cases.advance(db, case["id"], "sent")

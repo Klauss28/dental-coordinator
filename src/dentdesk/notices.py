@@ -208,3 +208,19 @@ PRIVACY = {
         ),
     ],
 }
+
+# The bot says this when it has everything. Once the quote is sent, a waiting one is out of date.
+QUOTE_COMING = {
+    "it": (
+        "Grazie! Il dentista sta preparando il suo preventivo personale: glielo invieremo "
+        "appena è pronto."
+    ),
+    "fr": (
+        "Merci ! Le dentiste prépare votre devis personnel. Nous vous l'enverrons dès "
+        "qu'il sera prêt."
+    ),
+    "en": (
+        "Thank you! The dentist is preparing your personal quote. We will send it to you as "
+        "soon as it is ready."
+    ),
+}

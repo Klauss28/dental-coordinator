@@ -50,10 +50,7 @@ TEXTS = {
         ),
         "travel": "Quando le piacerebbe venire da noi? Anche solo il mese va bene.",
         "name": "Come si chiama? Così possiamo rivolgerci a lei per nome.",
-        "ready": (
-            "Grazie! Il dentista sta preparando il suo preventivo personale: glielo invieremo "
-            "appena è pronto."
-        ),
+        "ready": notices.QUOTE_COMING["it"],
         "picture": "Grazie, abbiamo ricevuto l'immagine: il dentista la guarderà.",
         "neutral": "Grazie per il messaggio. A questo punto le risponde personalmente la clinica.",
         "emergency": (
@@ -97,10 +94,7 @@ TEXTS = {
         ),
         "travel": "Quand aimeriez-vous venir chez nous ? Le mois nous suffit.",
         "name": "Comment vous appelez-vous ? Cela nous permet de vous appeler par votre nom.",
-        "ready": (
-            "Merci ! Le dentiste prépare votre devis personnel. Nous vous l'enverrons dès "
-            "qu'il sera prêt."
-        ),
+        "ready": notices.QUOTE_COMING["fr"],
         "picture": "Merci, nous avons bien reçu l'image : le dentiste la regardera.",
         "neutral": (
             "Merci pour votre message. Sur ce point, la clinique vous répond personnellement."
@@ -146,10 +140,7 @@ TEXTS = {
         ),
         "travel": "When would you like to come to us? The month is enough.",
         "name": "What is your name? That way we can address you properly.",
-        "ready": (
-            "Thank you! The dentist is preparing your personal quote. We will send it to you as "
-            "soon as it is ready."
-        ),
+        "ready": notices.QUOTE_COMING["en"],
         "picture": "Thank you, we received the picture: the dentist will look at it.",
         "neutral": (
             "Thank you for your message. On this point the clinic will answer you personally."

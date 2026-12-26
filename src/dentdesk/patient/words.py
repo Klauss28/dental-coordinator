@@ -367,6 +367,24 @@ _DOUBT = (
     "non condividere", "non condividete", "n utilisez pas", "ne partagez pas", "solo se",
     "only if", "seulement si", "a condition", "a condizione", "a patto",
 )  # fmt: skip
+# Polite words that only look like a doubt.
+_NO_DOUBT = (
+    "senza problemi", "senza problema", "senza dubbio", "senz altro", "sans probleme",
+    "sans aucun probleme", "sans aucun doute", "sans souci", "why not", "perche no",
+    "pourquoi pas", "without a doubt", "without any problem",
+)  # fmt: skip
+# After "but" or "only" a yes has a condition, unless the patient only adds what is missing or
+# asks for the price: "Sì, ma non ho ancora la radiografia", "yes, but how much is it".
+_BUT = re.compile(
+    r" (?:but|however|ma|pero|mais|only|just|solo|soltanto|solamente|seulement|uniquement"
+    r"|as long as|provided|purche|if|se|tant que|pourvu) (.*)"
+)
+_HARMLESS = re.compile(
+    r"(?:(?:non (?:ho|abbiamo)|je n ai|on n a|nous n avons|i (?:don t|dont|do not) have"
+    r"|i haven t|we (?:don t|dont|do not) have)\b"
+    r"|(?:(?:vorrei sapere|je voudrais savoir|i would like to know|i d like to know) )?"
+    r"(?:quanto|combien|how much|c est combien|(?:qual e )?il prezzo|le prix|the price)\b)"
+)
 _NOT_WORDS = _NEGATIONS | {
     "ne", "n", "won", "wouldn", "couldn", "shouldn", "ain", "wont", "cant", "nicht", "nein",
 }  # fmt: skip
@@ -397,9 +415,15 @@ def says_yes(text: str) -> bool:
     the question is asked again."""
     text = text[:4000]
     padded = _padded(text)
+    for phrase in _NO_DOUBT:
+        padded = padded.replace(f" {phrase} ", " ")
+    padded = padded.replace(" n ai pas encore ", " n ai pas ")  # "je n'ai pas encore la radio"
     if says_no(text) or _has(padded, _DOUBT):
         return False
-    clauses = [part for part in _clauses(text) if normalise(part)]
+    condition = _BUT.search(padded)
+    if condition and not _HARMLESS.match(condition[1]):
+        return False
+    clauses = [part for part in _clauses(text) if normalise(part) not in {"", *_NO_DOUBT}]
     while clauses and set(normalise(clauses[0]).split()) <= _GREETINGS:
         clauses.pop(0)
     if not clauses:

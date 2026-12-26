@@ -80,6 +80,15 @@ def drop_old_replies(db: sqlite3.Connection, case_id: int) -> None:
     )
 
 
+def drop_replies_saying(db: sqlite3.Connection, case_id: int, sentence: str) -> None:
+    """Discards the bot's waiting replies that contain exactly this sentence."""
+    db.execute(
+        """UPDATE messages SET status = 'discarded' WHERE case_id = ? AND status = 'draft'
+           AND kind = 'chat' AND author = 'bot' AND instr(text, ?) > 0""",
+        (case_id, sentence),
+    )
+
+
 def _draft(db: sqlite3.Connection, case_id: int, message_id: int) -> sqlite3.Row:
     row = db.execute(
         "SELECT * FROM messages WHERE id = ? AND case_id = ? AND status = 'draft'",
