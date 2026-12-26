@@ -69,7 +69,7 @@ def test_a_french_patient_gets_french(db):
     assert case_of(db)["language"] == "fr"
     text = delivered(db)[0]
     assert text.startswith("Voici les tarifs de Demo Dental Tirana")
-    assert "Couronne en céramique: 150 € par dent" in text
+    assert "Couronne en céramique : 150 € par dent" in text
 
 
 def test_an_english_patient_gets_english(db):
