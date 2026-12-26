@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Dental desk{% endblock %}
+{% macro bubble(m) %}
+<div class="bubble{% if m.direction == 'out' %} out{% endif %}{% if m.status == 'draft' %} draft{% endif %}{% if m.status == 'discarded' %} gone{% endif %}">
+  <p class="said">{{ m.text }}</p>
+  <p class="bmeta"><time datetime="{{ m.at }}">{{ m.at|time }}</time> · {{ m.who }}{% if m.kind != 'chat' and m.direction == 'out' %} · {{ m.kind_word }}{% endif %}</p>
+</div>
+{% endmacro %}
+{% block content %}
+<p class="crumb"><a href="/">&larr; Board</a></p>
+<div class="casehead">
+  <h1>{{ title }}</h1>
+  <p class="facts">
+    <span>+{{ case.phone }}</span>
+    <span>{{ LANGUAGE_NAMES[case.language] }}</span>
+    <span class="tag">{{ STAGES[case.stage] }}</span>
+    <span class="soft">Case number {{ case.id }}</span>
+  </p>
+  <nav class="jump" aria-label="On this page">
+    {% if drafts %}<a href="#drafts">Drafts</a>{% endif %}
+    <a href="#conversation">Conversation</a>
+    <a href="#xrays">X-rays</a>
+    <a href="#details">Details</a>
+    <a href="#quote">Quote</a>
+    <a href="#plan">Trip and visits</a>
+    <a href="#reminders">Reminders</a>
+    <a href="#privacy">Privacy</a>
+  </nav>
+</div>
+
+<div class="casegrid">
+<div class="casemain">
+
+{% if case.needs_desk or case.urgent %}
+<section class="card flagbox{% if case.urgent %} urgent{% endif %}" id="flag" aria-labelledby="flag-h">
+  <h2 id="flag-h">{% if case.urgent %}Urgent{% else %}Needs you{% endif %}</h2>
+  <p>{% if case.desk_reason %}{{ case.desk_reason }}{% else %}The patient is waiting for a person.{% endif %}</p>
+  <form method="post" action="/cases/{{ case.id }}/handled">
+    <input type="hidden" name="seen" value="{{ seen }}">
+    <button type="submit">Mark as handled</button>
+  </form>
+</section>
+{% endif %}
+
+{% if drafts %}
+<section class="card" id="drafts" aria-labelledby="drafts-h">
+  <h2 id="drafts-h">Drafts to approve</h2>
+  <p class="soft">Nothing is sent until you press "Approve and send". The text in the box is the text that goes out.</p>
+  {% for d in drafts %}
+  <form class="draftform" method="post" action="/cases/{{ case.id }}/drafts/{{ d.id }}">
+    <input type="hidden" name="seen" value="{{ seen }}">
+    <label for="draft-{{ d.id }}">{{ d.kind_word }}, in {{ LANGUAGE_NAMES[case.language] }}</label>
+    {% if d.note %}<p class="note warn">{{ d.note }}</p>{% endif %}
+    <textarea id="draft-{{ d.id }}" name="text" rows="6"{% if d.kind == 'quote' %} readonly{% endif %}>{{ d.value }}</textarea>
+    {% if d.kind == 'quote' %}<p class="soft">Change a quote in the quote itself. Only a dentist can approve it.</p>{% endif %}
+    <div class="actions">
+      <button type="submit" name="action" value="approve">Approve and send</button>
+      {% if d.kind != 'quote' %}<button class="plain" type="submit" name="action" value="save">Save</button>{% endif %}
+      <button class="danger" type="submit" name="action" value="discard">Discard</button>
+    </div>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card" id="conversation" aria-labelledby="conv-h">
+  <h2 id="conv-h">Conversation</h2>
+  {% if late %}<p class="note warn">More than 24 hours since the patient wrote. Real WhatsApp then only accepts a text approved by Meta in advance.</p>{% endif %}
+  {% if recent or earlier %}<p class="skiplink"><a href="#latest">Go to the newest message</a></p>{% endif %}
+  {% if earlier %}
+  <details>
+    <summary>Earlier messages ({{ earlier|length }})</summary>
+    {% for m in earlier %}{{ bubble(m) }}{% endfor %}
+  </details>
+  {% endif %}
+  {% for m in recent %}{{ bubble(m) }}{% else %}{% if not earlier %}<p class="soft">No messages yet.</p>{% endif %}{% endfor %}
+  <div id="latest"></div>
+  {% if discarded %}
+  <details class="gonebox">
+    <summary>Discarded drafts ({{ discarded|length }})</summary>
+    <p class="soft">These were never sent.</p>
+    {% for m in discarded %}{{ bubble(m) }}{% endfor %}
+  </details>
+  {% endif %}
+  <form class="writeform" method="post" action="/cases/{{ case.id }}/write">
+    <input type="hidden" name="seen" value="{{ seen }}">
+    <label for="write">Write a message yourself</label>
+    <textarea id="write" name="text" rows="4">{{ write_value }}</textarea>
+    <p class="soft">It goes out at once, in the patient's language. You writing it is the approval.</p>
+    <div class="actions"><button type="submit">Send now</button></div>
+  </form>
+</section>
+
+</div>
+<div class="caseside">
+
+<section class="card" id="xrays" aria-labelledby="x-h">
+  <h2 id="x-h">X-rays</h2>
+  {% if pictures and not case.consent_at %}
+  <p class="note warn">There is a picture, but no consent is recorded. Ask the patient for consent before you use it.</p>
+  {% endif %}
+  {% if pictures %}
+  <ul class="thumbs">
+    {% for f in pictures %}
+    <li>
+      <a href="/files/{{ f.id }}" aria-label="Open picture {{ loop.index }} in full size"><img src="/files/{{ f.id }}/small" alt="Picture {{ loop.index }} from the patient" loading="lazy"></a>
+      <span class="soft">{{ f.created_at|time }}, {{ "in the chat" if f.source == "chat" else "by private link" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="soft">No pictures yet.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="details" aria-labelledby="d-h">
+  <h2 id="d-h">Details</h2>
+  <form method="post" action="/cases/{{ case.id }}/details">
+    <label for="name">Name</label>
+    <input id="name" name="name" value="{{ detail.name }}" maxlength="120" autocomplete="off">
+    <label for="language">Language</label>
+    <select id="language" name="language">
+      {% for key, label in LANGUAGE_NAMES.items() %}<option value="{{ key }}"{% if key == detail.language %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label for="stage">Stage</label>
+    <select id="stage" name="stage">
+      {% for key, label in STAGES.items() %}<option value="{{ key }}"{% if key == detail.stage %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label for="travel">When do they want to travel? (in their words)</label>
+    <input id="travel" name="travel_text" value="{{ detail.travel_text }}" maxlength="300">
+    <p class="soft">Closing a case also stops its upload link.</p>
+    <div class="actions"><button type="submit">Save details</button></div>
+  </form>
+
+  <h3 id="wishes-h">What they asked for</h3>
+  {% if price_list %}
+  <form method="post" action="/cases/{{ case.id }}/wishes" aria-labelledby="wishes-h">
+    <ul class="wishlist">
+      {% for p in price_list %}
+      <li class="wishrow">
+        <input type="hidden" name="price_id" value="{{ p.id }}">
+        <label class="check" for="want-{{ p.id }}"><input id="want-{{ p.id }}" type="checkbox" name="want" value="{{ p.id }}"{% if p.wanted %} checked{% endif %}> {{ p.name }}</label>
+        <label class="qty" for="qty-{{ p.id }}"><span class="soft">How many ({{ {"tooth": "teeth", "arch": "arches", "visit": "visits", "item": "items"}[p.unit] }})</span></label>
+        <input id="qty-{{ p.id }}" name="qty" inputmode="numeric" value="{{ p.quantity }}" maxlength="2">
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="actions"><button type="submit">Save what they asked for</button></div>
+  </form>
+  {% else %}
+  <p class="soft">The price folder is empty. Add entries on the <a href="/prices">price folder</a> page.</p>
+  {% endif %}
+</section>
+
+{% if not has_quote %}
+<section class="card" id="quote" aria-labelledby="q-h">
+  <h2 id="q-h">Quote</h2>
+  <p class="soft">There is no quote yet. A first one is drafted from what the patient asked for, with your own prices. A dentist checks it before it goes out.</p>
+  <form method="post" action="/cases/{{ case.id }}/quote/start">
+    <button type="submit">Start a quote</button>
+  </form>
+</section>
+{% else %}
+{% include "clinic/_quote.html" %}
+{% endif %}
+{% include "clinic/_plan.html" %}
+{% include "clinic/_reminders.html" %}
+
+<section class="card" id="privacy" aria-labelledby="p-h">
+  <h2 id="p-h">Privacy</h2>
+  <h3>Consent</h3>
+  {% if case.consent_at %}
+  <p>Given {{ case.consent_at|time }}, {{ consent_words }}. Notice version: {{ case.consent_version }}.</p>
+  <form method="post" action="/cases/{{ case.id }}/consent">
+    <input type="hidden" name="action" value="remove">
+    <button class="danger small" type="submit">Remove consent</button>
+  </form>
+  {% else %}
+  <p>No consent is recorded.</p>
+  <form method="post" action="/cases/{{ case.id }}/consent">
+    <input type="hidden" name="action" value="give">
+    <p class="soft">Record it by hand only when the patient said yes.</p>
+    <button class="plain small" type="submit">Record consent</button>
+  </form>
+  {% endif %}
+
+  <h3>Private upload link</h3>
+  {% if link %}<p>Works until {{ link["expires_at"]|time }}.</p>{% else %}<p>There is no working link.</p>{% endif %}
+  <div class="actions">
+    <form method="post" action="/cases/{{ case.id }}/link/make"><button class="plain small" type="submit">Make a new link</button></form>
+    {% if link %}<form method="post" action="/cases/{{ case.id }}/link/withdraw"><button class="danger small" type="submit">Withdraw</button></form>{% endif %}
+  </div>
+  <p class="soft">A new link goes into a draft that you approve before the patient gets it.</p>
+
+  <h3>The patient's data</h3>
+  <div class="actions">
+    <a class="button plain small" href="/cases/{{ case.id }}/export">Export as a ZIP file</a>
+    <a class="button danger small" href="/cases/{{ case.id }}/delete">Delete this patient</a>
+  </div>
+</section>
+
+</div>
+</div>
+{% endblock %}

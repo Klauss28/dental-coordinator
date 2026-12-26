@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Settings · Dental desk{% endblock %}
+{% block content %}
+{% set editable = user.is_dentist %}
+<h1>Settings</h1>
+{% if not editable %}<p class="note warn">Only a dentist can change the settings. You can read them here.</p>{% endif %}
+
+<section class="card" aria-labelledby="gen-h">
+  <h2 id="gen-h">Answers and privacy</h2>
+  {% if editable %}
+  <form method="post" action="/settings">
+    <label class="check" for="auto_prices"><input id="auto_prices" type="checkbox" name="auto_prices" value="on"{% if form.get("auto_prices", clinic.auto_prices) %} checked{% endif %}> Answer price questions by themselves, from the approved price folder</label>
+    <fieldset class="choice">
+      <legend>How are X-rays asked for?</legend>
+      {% set chosen = form.get("xray_by", clinic.xray_by) %}
+      <label class="check" for="xray-link"><input id="xray-link" type="radio" name="xray_by" value="link"{% if chosen == "link" %} checked{% endif %}> By a private link (recommended)</label>
+      <label class="check" for="xray-chat"><input id="xray-chat" type="radio" name="xray_by" value="chat"{% if chosen == "chat" %} checked{% endif %}> In the chat</label>
+    </fieldset>
+    <p class="soft">The link is the safer choice: the Albanian data protection regulator's guideline says that apps such as WhatsApp must not be used to pass on health data.</p>
+    <label for="email">Email for privacy requests</label>
+    <input id="email" name="email" type="email" value="{{ form.get('email', clinic.email) }}" maxlength="200">
+    <label for="months">Keep a patient's data for this many months after the last contact</label>
+    <input id="months" name="retention_months" inputmode="numeric" value="{{ form.get('retention_months', clinic.retention_months) }}" maxlength="3">
+    <div class="actions"><button type="submit">Save settings</button></div>
+  </form>
+  {% else %}
+  <dl class="facts-list">
+    <dt>Automatic price answers</dt><dd>{{ "On" if clinic.auto_prices else "Off" }}</dd>
+    <dt>X-rays are asked for</dt><dd>{{ "by a private link" if clinic.xray_by == "link" else "in the chat" }}</dd>
+    <dt>Email for privacy requests</dt><dd>{{ clinic.email or "none" }}</dd>
+    <dt>Retention time</dt><dd>{{ clinic.retention_months }} months</dd>
+  </dl>
+  <p class="soft">The private link is the safer choice: the Albanian data protection regulator's guideline says that apps such as WhatsApp must not be used to pass on health data.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="aftercare" aria-labelledby="after-h">
+  <h2 id="after-h">Aftercare messages</h2>
+  <p class="soft">After the last visit, a draft with this text is made on the day. A person approves it before it goes out. A change does not touch reminders that are already made.</p>
+  {% for rule in rules %}
+  {% set mine = form.get("rule") == rule.id %}
+  <div class="rule">
+  {% if editable %}
+  <form method="post" action="/settings/aftercare/{{ rule.id }}" aria-labelledby="rule-{{ rule.id }}">
+    <h3 id="rule-{{ rule.id }}">{{ rule.days_after }} {{ "day" if rule.days_after == 1 else "days" }} after the last visit {% if not rule.active %}<span class="tag warn">Switched off</span>{% endif %}</h3>
+    <label for="days-{{ rule.id }}">Days after the last visit</label>
+    <input id="days-{{ rule.id }}" name="days_after" inputmode="numeric" value="{{ form.days if mine else rule.days_after }}" maxlength="3">
+    <label for="it-{{ rule.id }}">Italian</label>
+    <textarea id="it-{{ rule.id }}" name="text_it" rows="3">{{ form.it if mine else rule.text_it }}</textarea>
+    <label for="fr-{{ rule.id }}">French</label>
+    <textarea id="fr-{{ rule.id }}" name="text_fr" rows="3">{{ form.fr if mine else rule.text_fr }}</textarea>
+    <label for="en-{{ rule.id }}">English</label>
+    <textarea id="en-{{ rule.id }}" name="text_en" rows="3">{{ form.en if mine else rule.text_en }}</textarea>
+    <div class="actions">
+      <button type="submit" name="action" value="save">Save</button>
+      <button class="plain" type="submit" name="action" value="switch">{{ "Switch off" if rule.active else "Switch on" }}</button>
+      {% if not rule.used %}<button class="danger" type="submit" name="action" value="delete">Delete</button>{% endif %}
+    </div>
+    {% if rule.used %}<p class="soft">Already used for a reminder, so it can only be switched off.</p>{% endif %}
+  </form>
+  {% else %}
+  <h3>{{ rule.days_after }} {{ "day" if rule.days_after == 1 else "days" }} after the last visit {% if not rule.active %}<span class="tag warn">Switched off</span>{% endif %}</h3>
+  <p><strong>Italian:</strong> {{ rule.text_it }}</p>
+  <p><strong>French:</strong> {{ rule.text_fr }}</p>
+  <p><strong>English:</strong> {{ rule.text_en }}</p>
+  {% endif %}
+  </div>
+  {% else %}
+  <p class="soft">No aftercare messages yet.</p>
+  {% endfor %}
+  {% if editable %}
+  {% set new = form.get("new", {}) %}
+  <form method="post" action="/settings/aftercare" aria-labelledby="new-h">
+    <h3 id="new-h">Add an aftercare message</h3>
+    <label for="new-days">Days after the last visit</label>
+    <input id="new-days" name="days_after" inputmode="numeric" value="{{ new.get('days', '') }}" maxlength="3">
+    <label for="new-it">Italian</label>
+    <textarea id="new-it" name="text_it" rows="3">{{ new.get('it', '') }}</textarea>
+    <label for="new-fr">French</label>
+    <textarea id="new-fr" name="text_fr" rows="3">{{ new.get('fr', '') }}</textarea>
+    <label for="new-en">English</label>
+    <textarea id="new-en" name="text_en" rows="3">{{ new.get('en', '') }}</textarea>
+    <div class="actions"><button type="submit">Add</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card" id="retention" aria-labelledby="ret-h">
+  <h2 id="ret-h">Past the retention time</h2>
+  <p class="soft">No message, visit or action by a person for more than {{ clinic.retention_months }} months. Nothing is deleted by itself. The law may require you to keep a clinical record: check before you delete.</p>
+  {% if overdue %}
+  <ul class="plainlist">
+    {% for item in overdue %}
+    <li class="waitrow"><span>{{ item.name }} <span class="soft">(case {{ item.id }}, last contact {{ item.last.date().isoformat()|day }})</span></span> <a href="/cases/{{ item.id }}/delete">Delete page for case {{ item.id }}</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No patient is past the retention time.</p>
+  {% endif %}
+</section>
+{% endblock %}
