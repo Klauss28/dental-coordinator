@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clinics (
   id INTEGER PRIMARY KEY,
@@ -331,12 +331,23 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA secure_delete = ON")  # a deleted patient leaves nothing in the file
-    if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version == 1:
+        _add_asked_before(conn)
+    if version != SCHEMA_VERSION:
         # One transaction: all or nothing, and one write to the disk instead of fifty.
         conn.executescript(
             f"BEGIN IMMEDIATE;{SCHEMA}PRAGMA user_version = {SCHEMA_VERSION};COMMIT;"
         )
     return conn
+
+
+def _add_asked_before(conn: sqlite3.Connection) -> None:
+    """Version 2 has one more column in `cases`. Takes the lock first: two may start at once."""
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if "asked_before" not in {row["name"] for row in conn.execute("PRAGMA table_info(cases)")}:
+            conn.execute("ALTER TABLE cases ADD COLUMN asked_before INTEGER NOT NULL DEFAULT 0")
 
 
 def begin(db: sqlite3.Connection) -> None:

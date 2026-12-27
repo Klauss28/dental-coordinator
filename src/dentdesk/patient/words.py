@@ -657,8 +657,10 @@ def says_only_no(text: str) -> bool:
 
 
 _COPY = re.compile(
-    r"\b(?:copi[ae]|copy|vedere|veder|voir|see|consulter|consultare|access\w*|acces|quali|quelles"
-    rf"|which|what){_GAP}{_DATA}\b"
+    rf"\b(?:(?:copi[ae]|copy|access\w*|acces){_GAP}{_DATA}"
+    r"|(?:vedere|voir|see|consulter|consultare)(?: \w+){0,2}? (?:miei dati|mes donnees|my data)"
+    r"|(?:quali|quelles|what|which) (?:dati|donnees|data)(?: \w+)? (?:avete|avez|do you|vous)"
+    r"|(?:quali|quelles) (?:sont|sono) (?:mes donnees|i miei dati) que)\b"
 )
 
 
@@ -670,6 +672,10 @@ def asks_for_their_data(text: str) -> bool:
 _STOP = (
     "smettetela di scriver", "smettete di scriver", "smettetela di scrivermi",
     "non voglio piu messaggi", "je ne veux plus de messages", "no more messages",
+    "non mandatemi altri messaggi", "non mandatemi piu messaggi", "basta messaggi",
+    "don t send me more messages", "don t send me messages", "do not send me more messages",
+    "m envoyez plus de messages",
+    "non voglio piu essere contattato", "non voglio piu essere contattata",
     "don t want messages", "don t want any more messages", "don t write me",
     "unsubscribe", "leave me alone", "stop writing", "stop messaging", "stop contacting",
     "don t write to me", "do not write to me", "don t contact me", "do not contact me",

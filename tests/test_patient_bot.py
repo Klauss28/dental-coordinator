@@ -620,6 +620,8 @@ def test_a_yes_after_a_withdrawal_brings_the_question_back(db):
         "je voudrais une copie de mes données",
         "please send me a copy of my data",
         "Quali dati personali avete?",
+        "quali dati avete su di me?",
+        "what data do you hold about me?",
     ],
 )
 def test_a_request_for_the_own_data_gets_its_own_reason(db, text):
@@ -635,5 +637,7 @@ def test_a_request_for_the_own_data_gets_its_own_reason(db, text):
 
 def test_other_data_words_are_no_request(db):
     assert not words.asks_for_their_data("Where can I see the price data?")
+    assert not words.asks_for_their_data("posso vedere i dati del preventivo?")
+    assert not words.asks_for_their_data("can I see the data of the quote?")
     assert not words.asks_for_their_data("Dove trovo i dati della clinica?")
     assert not words.asks_for_their_data("I miei dati: nato il 3 maggio 1980")

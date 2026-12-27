@@ -7,7 +7,8 @@ import pytest
 
 import dentdesk
 from conftest import JPEG, PNG, make_case
-from dentdesk import auth, demo, storage
+from dentdesk import auth, cases, demo, storage
+from dentdesk.db import connect
 from dentdesk.money import format_eur, parse_eur
 
 
@@ -148,3 +149,22 @@ def test_invented_names_do_not_fill_the_sign_in_table(db):
         auth.sign_in(db, "dentist.tirana", "wrong")
     assert db.execute("SELECT COUNT(*) FROM login_failures").fetchone()[0] < 10
     assert auth.sign_in(db, "dentist.tirana", demo.DEMO_PASSWORD) is None  # still locked
+
+
+def test_a_database_of_the_first_version_gets_the_new_column(tmp_path):
+    path = tmp_path / "old.db"
+    old = connect(path)
+    demo.fill(old)
+    case = make_case(old)
+    old.execute("ALTER TABLE cases DROP COLUMN asked_before")
+    old.execute("PRAGMA user_version = 1")
+    old.commit()
+    old.close()
+    for _ in range(2):
+        db = connect(path)
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        with db:
+            cases.remove_consent(db, case["id"])
+        newest = db.execute("SELECT MAX(id) FROM messages").fetchone()[0]
+        assert db.execute("SELECT asked_before FROM cases").fetchone()[0] == newest
+        db.close()
