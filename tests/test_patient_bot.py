@@ -554,6 +554,9 @@ def test_a_yes_taken_back_clears_the_consent_and_calls_the_desk(db):
             "SELECT note FROM messages WHERE status = 'draft' ORDER BY id DESC"
         ).fetchone()[0]
     )
+    say(db, "ok scusi")  # the old question was used up
+    assert case_of(db)["consent_at"] is None
+    approve(db)  # the new draft asks again
     say(db, "Va bene, sì")
     assert case_of(db)["consent_at"]
 

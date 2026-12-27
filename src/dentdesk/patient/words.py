@@ -574,18 +574,27 @@ _PICTURE_OF_MINE = (
     r"(?:radio\w*|x rays?|xrays?|foto|photos?|pictures?|lastr[ae]))"
 )
 _GAP = r"(?: \w+){0,3}? "
-_WITHDRAW = r"(?:ritir\w+|revoc\w+|retire[rz]?|revoqu\w+|withdraw\w*|revoke|annull\w+|annule[rz]?)"
+_WITHDRAW = (
+    r"(?:ritir\w+|revoc\w+|retire[rz]?|revoqu\w+|withdraw\w*|revoke|annull\w+|annule[rz]?"
+    r"|cancel\w*|tak\w+ back)"
+)
 _DELETE = (
     r"(?:cancell\w+|elimin\w+|rimuov\w+|supprim\w+|suppression|effac\w+|retire[rz]?|delet\w+"
     r"|eras\w+|remov\w+|forget|distrugg\w+|detrui\w+)"
 )
 _HANDLE = (
-    r"(?:us(?:ate|are|iate|i|ing|e)|utilizz\w+|utilis\w+|tene\w+|teniate|conserv\w+|condivi\w+"
-    r"|trasmett\w+|vend\w+|gard\w+|partag\w+|transmet\w+|donne[rz]|keep\w*|stor(?:e|ing)"
-    r"|shar(?:e|ing)|sell\w*|give|pass)"
+    r"(?:us(?:ate|are|iate|i|ing|e)|utilizz\w+|utilis(?:ez|iez|er)|tene(?:te|re)|teniate"
+    r"|conserv(?:ate|iate|are|ez|iez|er)|condivid\w+|trasmett\w+|vend(?:ete|iate|ere|ez|iez|re)"
+    r"|gard(?:ez|iez|er)|partag(?:ez|iez|er)|transmett\w+|donne[rz]|keep(?:ing)?|stor(?:e|ing)"
+    r"|shar(?:e|ing)|sell(?:ing)?|give|pass)"
+)
+_HANDLED = (
+    r"(?:condivis\w+|partag\w+|gard\w+|conservat\w+|conserve\w*|transmis\w*|trasmess\w+|shared"
+    r"|stored|kept|sold|used|usat\w+|utilis\w+|utilizzat\w+|vendut\w+|vendu\w*|diffus\w+)"
 )
 _REFUSE = (
-    r"(?:non|ne|pas|not|don t|dont|never|jamais|stop|smett\w+|arrete\w*|basta|senza|sans|without)"
+    r"(?:non|ne|pas|(?<!did )not|don t|dont|never|jamais|stop|smett\w+|arrete\w*|basta"
+    r"|senza|sans|without)"
 )
 _LIMIT = (
     r"(?:solo|soltanto|seulement|uniquement|only|unless|purche|pourvu|a patto|a condi\w+"
@@ -594,6 +603,7 @@ _LIMIT = (
 _NOT_ANY_MORE = (
     "non acconsento", "non do il consenso", "non do piu il consenso", "non sono piu d accordo",
     "je ne consens pas", "je ne consens plus", "je ne suis plus d accord", "plus d accord du tout",
+    "non autorizzo piu", "je n autorise plus", "je ne vous autorise plus",
     "i do not consent", "i don t consent", "i no longer agree", "i no longer consent",
     "i don t agree anymore", "i do not agree anymore", "cancellami", "cancellatemi",
     "dimenticatemi", "oubliez moi", "supprimez moi", "effacez moi", "forget me", "delete me",
@@ -605,8 +615,13 @@ _BACK = re.compile(
     rf"|{_DELETE}(?: \w+){{0,2}}? (?:{_DATA}|{_PICTURE_OF_MINE})"
     rf"|{_REFUSE}(?: \w+){{0,5}}? {_HANDLE}{_GAP}(?:{_DATA}|{_PICTURE_OF_MINE})"
     rf"|{_HANDLE}{_GAP}{_DATA}{_GAP}{_LIMIT}"
-    rf"|{_REFUSE}(?: \w+){{0,5}}? {_DATA}{_GAP}{_HANDLE}"
-    rf"|{_REFUSE}{_GAP}{_HANDLE} (?:rien|niente|nulla|nothing|anything)"
+    rf"|{_REFUSE}(?: \w+){{0,5}}? {_DATA}{_GAP}{_HANDLED}"
+    rf"|{_REFUSE}{_GAP}(?:trattamento|traitement|processing){_GAP}{_DATA}"
+    rf"|{_DATA} (?:(?:vengano|siano|essere|soient|etre|be|to be) {_DELETE}|deleted|erased|removed)"
+    rf"|(?:{_LIMIT}|nessuno|personne|nobody|no one)(?: \w+){{0,4}}? "
+    rf"(?:vedere|voir|see){_GAP}{_DATA}"
+    rf"|{_DELETE} (?:il mio account|mon compte|my account)"
+    rf"|(?<!i ){_REFUSE}{_GAP}{_HANDLE} (?:rien|niente|nulla|nothing|anything)"
     rf"|{_LIMIT}{_GAP}(?:{_HANDLE}|{_DELETE})"
     r"|(?:niente|no|non|pas de|pas sur) meta"
     rf"|{_LIMIT}{_GAP}{_DATA}{_GAP}(?:rest\w+|stay\w*|remain\w*))\b"
@@ -642,6 +657,9 @@ def says_only_no(text: str) -> bool:
 
 
 _STOP = (
+    "smettetela di scriver", "smettete di scriver", "smettetela di scrivermi",
+    "non voglio piu messaggi", "je ne veux plus de messages", "no more messages",
+    "don t want messages", "don t want any more messages", "don t write me",
     "unsubscribe", "leave me alone", "stop writing", "stop messaging", "stop contacting",
     "don t write to me", "do not write to me", "don t contact me", "do not contact me",
     "non scrivetemi", "non scrivermi", "non contattatemi", "smettete di scrivermi",

@@ -84,8 +84,10 @@ def give_consent(db: sqlite3.Connection, case_id: int, source: str) -> None:
 
 
 def remove_consent(db: sqlite3.Connection, case_id: int) -> None:
+    """After this a yes counts only as the answer to a new question."""
     db.execute(
-        """UPDATE cases SET consent_at = NULL, consent_version = NULL, consent_source = NULL
+        """UPDATE cases SET consent_at = NULL, consent_version = NULL, consent_source = NULL,
+           asked_before = (SELECT COALESCE(MAX(id), 0) FROM messages WHERE case_id = cases.id)
            WHERE id = ?""",
         (case_id,),
     )

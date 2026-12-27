@@ -283,7 +283,8 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
     # Consent: only a clear answer to our question counts.
     consent_no = False
     if body and case["consent_at"] is None and _we_asked_for_consent(db, case, clinic):
-        if words.says_yes(body):
+        unclear = words.takes_consent_back(body) or words.asks_to_stop(body)
+        if words.says_yes(body) and not unclear:
             cases.give_consent(db, case_id, "chat")
             audit.record(db, case["clinic_id"], None, "consent", case_id)
         elif words.says_no(body):
@@ -379,11 +380,15 @@ def _we_asked_for_consent(db: sqlite3.Connection, case: sqlite3.Row, clinic: sql
     """The last chat message that went out contains the clinic's privacy address. A price answer
     has the address too, so it does not count. The desk may edit our words, not the address."""
     last = db.execute(
-        """SELECT text FROM messages WHERE case_id = ? AND direction = 'out' AND status = 'sent'
-           AND kind = 'chat' ORDER BY id DESC LIMIT 1""",
+        """SELECT id, text FROM messages WHERE case_id = ? AND direction = 'out'
+           AND status = 'sent' AND kind = 'chat' ORDER BY id DESC LIMIT 1""",
         (case["id"],),
     ).fetchone()
-    return last is not None and _privacy_prefix(clinic) in last["text"]
+    return (
+        last is not None
+        and last["id"] > case["asked_before"]  # not the one before a withdrawal
+        and _privacy_prefix(clinic) in last["text"]
+    )
 
 
 def _just_said_yes(db: sqlite3.Connection, case_id: int, message_id: int) -> bool:

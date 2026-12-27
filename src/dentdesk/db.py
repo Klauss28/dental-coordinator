@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS cases (
   consent_at TEXT,                        -- NULL: no consent, or taken back
   consent_version TEXT,
   consent_source TEXT CHECK (consent_source IN ('chat', 'upload', 'desk')),
+  asked_before INTEGER NOT NULL DEFAULT 0, -- questions up to this message were used up
   created_at TEXT NOT NULL,
   last_in_at TEXT,                        -- last message from the patient
   UNIQUE (clinic_id, phone),
