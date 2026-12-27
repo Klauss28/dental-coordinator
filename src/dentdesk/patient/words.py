@@ -329,7 +329,7 @@ _NO_PHRASES = (
 )  # fmt: skip
 _NOT_A_NO = ("no problem", "no problema", "no worries", "nessun problema", "pas de probleme")
 _YES_PHRASES = (
-    "si", "sii", "dacord", "ok", "okay",
+    "si", "sii", "dacord", "ok", "okok", "okay",
     "yes", "yep", "yeah", "oui", "ouais", "certo", "certamente", "va bene",
     "d accordo", "d accord", "daccord", "bien sur", "volontiers", "sure", "of course", "agreed",
     "perfetto", "perfect", "volentieri", "con piacere", "accetto", "acconsento", "consento",
@@ -372,6 +372,7 @@ _YES_WORDS = _GREETINGS | {
     "oui", "ouais", "accord", "daccord", "bien", "sur", "tres", "super", "parfait", "j",
     "accepte", "je", "consens", "suis", "c", "est", "bon", "pour", "moi", "avec", "plaisir",
     "tout", "fait", "absolument", "certainement", "volontiers", "allez", "y",
+    "okok", "finalement",
     "yes", "yep", "yeah", "sure", "of", "course", "agreed", "perfect", "great", "fine", "i",
     "agree", "consent", "accept", "absolutely", "go", "ahead", "for", "that", "it", "all",
 }  # fmt: skip
@@ -402,7 +403,7 @@ _JOINING = {"e", "ed", "et", "and", "ma", "pero", "mais", "but", "allora", "alor
 _OPEN_END = {"ma", "pero", "mais", "but"}
 _SMALL = set(
     "il lo la i gli le l un uno una di da del della dei delle al alla per in con mio mia miei mie "
-    "anche ancora les une des du de d au aux pour en mon ma mes aussi encore the a an of for my "
+    "anche ancora ad les une des du de d au aux pour en mon ma mes aussi encore the a an of for my "
     "also too yet e et and due tre quattro cinque sei sette otto nove dieci deux trois quatre cinq "
     "six sept huit neuf dix one two three four five seven eight nine ten".split()
 )
@@ -424,7 +425,7 @@ _TREATMENTS = set(
     "impianto impianti implant implants corona corone couronne couronnes crown crowns faccetta "
     "faccette facette facettes veneer veneers sbiancamento blanchiment whitening dente denti dent "
     "dents tooth teeth preventivo devis quote titanio titane titanium zirconio zircone zirconia "
-    "ceramica ceramique ceramic capsula capsule".split()
+    "ceramica ceramique ceramic capsula capsule pulizia nettoyage detartrage cleaning".split()
 )
 _COSTS = set(
     "quanto combien how much prezzo prix price costa costano costerebbe viene vengono coute "
@@ -451,7 +452,11 @@ _ADDITIONS = tuple(
             "ecco|mando|vi mando|le mando|ti mando|invio|vi invio|le invio|allego|j envoie"
             "|je vous envoie|voici|i send|i ll send|i will send|here is|here s",
             _PICTURES,
-            _DAYS | {"subito", "you", "qui", "ici", "here"},
+            _DAYS
+            | set(
+                "subito you qui ici here fatta fatto scorso scorsa anno an annee year last dernier "
+                "derniere passe recente vecchia ancienne old".split()
+            ),
         ),
         (
             "vorrei|voglio|mi serve|mi servono|ho bisogno|je voudrais|je veux|j aimerais"
@@ -462,7 +467,7 @@ _ADDITIONS = tuple(
         (
             "vengo|arrivo|vorrei venire|posso venire|je viens|j arrive|je voudrais venir"
             "|je peux venir|je viendrai|i will come|i ll come|i can come|i d like to come"
-            "|i would like to come",
+            "|i would like to come|dal|du|from",
             _DAYS,
             set(),
         ),
@@ -472,6 +477,7 @@ _NAME_STARTS = tuple(
     tuple(start.split())
     for start in ("mi chiamo|il mio nome e|je m appelle|mon nom est|my name is").split("|")
 )
+_I_AM = (("sono",), ("je", "suis"), ("i", "am"), ("i", "m"))
 # After a first name, these are the start of a sentence and no family name.
 _NO_NAME = re.compile(
     r"(?:lascia|laiss|smett|arret|cancel|annul|rifiut|refus|richiam|rappel|contatt|contact"
@@ -488,6 +494,12 @@ def _is_addition(tokens: list[str], capitals: list[bool]) -> bool:
             if any(_NO_NAME.fullmatch(word) or word in _JOINING for word in name):
                 return False
             return 1 <= len(name) <= 2 or (len(name) in (3, 4) and all(big))
+    for start in _I_AM:  # "sono Francesca", with a capital, and not "sono preoccupata"
+        if tuple(tokens[: len(start)]) == start:
+            name, big = tokens[len(start) :], capitals[len(start) :]
+            free = not any(_NO_NAME.fullmatch(word) or word in _JOINING for word in name)
+            if free and 1 <= len(name) <= 4 and all(big):
+                return True
     for starts, needed, allowed in _ADDITIONS:
         for start in starts:
             if tuple(tokens[: len(start)]) == start:
@@ -549,7 +561,9 @@ def _tokens(raw: str) -> list[str]:
 
 # Taking the consent back: what is asked, and what it is about. "Cancellate l'appuntamento" or
 # "ho cambiato idea, due corone" is about something else and leaves the consent as it is.
-_CONSENT = r"(?:consenso|consentement|consent|autorizzazione|autorisation|permission)"
+_CONSENT = (
+    r"(?:consenso|consentement|consent|autorizzazione|autorisation|permission|accord|accordo)"
+)
 _DATA = (
     r"(?:(?:miei|mie|vostri|tutti i|personali|i) dati|dati (?:personali|miei)"
     r"|(?:mes|vos|les|ces) donnees|donnees personnelles"
@@ -566,7 +580,7 @@ _DELETE = (
     r"|eras\w+|remov\w+|forget|distrugg\w+|detrui\w+)"
 )
 _HANDLE = (
-    r"(?:us(?:ate|are|iate|i|ing|e)|utilizz\w+|utilis\w+|tene\w+|teniate|conserv\w+|condivid\w+"
+    r"(?:us(?:ate|are|iate|i|ing|e)|utilizz\w+|utilis\w+|tene\w+|teniate|conserv\w+|condivi\w+"
     r"|trasmett\w+|vend\w+|gard\w+|partag\w+|transmet\w+|donne[rz]|keep\w*|stor(?:e|ing)"
     r"|shar(?:e|ing)|sell\w*|give|pass)"
 )
@@ -591,7 +605,10 @@ _BACK = re.compile(
     rf"|{_DELETE}(?: \w+){{0,2}}? (?:{_DATA}|{_PICTURE_OF_MINE})"
     rf"|{_REFUSE}(?: \w+){{0,5}}? {_HANDLE}{_GAP}(?:{_DATA}|{_PICTURE_OF_MINE})"
     rf"|{_HANDLE}{_GAP}{_DATA}{_GAP}{_LIMIT}"
-    rf"|{_LIMIT}{_GAP}{_HANDLE}"
+    rf"|{_REFUSE}(?: \w+){{0,5}}? {_DATA}{_GAP}{_HANDLE}"
+    rf"|{_REFUSE}{_GAP}{_HANDLE} (?:rien|niente|nulla|nothing|anything)"
+    rf"|{_LIMIT}{_GAP}(?:{_HANDLE}|{_DELETE})"
+    r"|(?:niente|no|non|pas de|pas sur) meta"
     rf"|{_LIMIT}{_GAP}{_DATA}{_GAP}(?:rest\w+|stay\w*|remain\w*))\b"
 )
 
@@ -601,6 +618,27 @@ def takes_consent_back(text: str) -> bool:
     Then the consent is cleared and a person reads the message."""
     plain = normalise(text[:4000])
     return _has(f" {plain} ", _NOT_ANY_MORE) or bool(_BACK.search(plain))
+
+
+_SECOND_THOUGHTS = (
+    "ho cambiato idea", "ci ho ripensato", "non voglio piu", "ho sbagliato", "mi sono sbagliato",
+    "mi sono sbagliata", "j ai change d avis", "je ne veux plus", "je me suis trompe",
+    "je me suis trompee", "i changed my mind", "changed my mind", "i don t want to anymore",
+    "my mistake", "no", "non", "nope", "anzi", "finalement", "actually", "en fait",
+)  # fmt: skip
+_AROUND_A_NO = _GREETINGS | {
+    "scusi", "scusa", "scusate", "pardon", "desole", "desolee", "sorry", "aspetti", "aspetta",
+    "attendez", "wait", "ma", "mais", "but", "e", "et", "and", "ah", "oh", "eh", "euh",
+}  # fmt: skip
+
+
+def says_only_no(text: str) -> bool:
+    """A bare "no", "no grazie" or "scusi, ho cambiato idea", with nothing else in it."""
+    plain = f" {normalise(text[:400])} "
+    rest = plain
+    for phrase in _SECOND_THOUGHTS:
+        rest = rest.replace(f" {phrase} ", "  ").replace(f" {phrase} ", "  ")
+    return rest != plain and set(rest.split()) <= _AROUND_A_NO
 
 
 _STOP = (

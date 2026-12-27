@@ -572,3 +572,38 @@ def test_a_changed_date_leaves_the_consent_and_stop_calls_the_desk(db):
             "SELECT note FROM messages WHERE status = 'draft' ORDER BY id DESC"
         ).fetchone()[0]
     )
+
+
+@pytest.mark.parametrize("no", ["No", "no grazie", "Scusi, ho cambiato idea"])
+def test_a_bare_no_right_after_the_yes_undoes_it(db, no):
+    say(db, "Buongiorno, vorrei due impianti")
+    approve(db)
+    say(db, "Sì")
+    say(db, no)
+    assert case_of(db)["consent_at"] is None and case_of(db)["needs_desk"] == 1
+
+
+def test_a_bare_no_to_a_later_question_only_tells_the_desk(db):
+    say(db, "Buongiorno, vorrei due impianti")
+    approve(db)
+    say(db, "Sì")
+    approve(db)
+    say(db, "No")
+    case = case_of(db)
+    assert case["consent_at"] and case["needs_desk"] == 1
+    note = db.execute("SELECT note FROM messages WHERE status = 'draft' ORDER BY id DESC")
+    assert "answered no" in note.fetchone()[0]
+
+
+def test_a_yes_after_a_withdrawal_brings_the_question_back(db):
+    say(db, "Bonjour, je voudrais une couronne")
+    approve(db)
+    say(db, "Oui")
+    say(db, "Je retire mon consentement")
+    approve(db)  # the clinic answers personally
+    say(db, "Oui, finalement je suis d'accord, merci.")
+    assert case_of(db)["consent_at"] is None  # our last message was not the question
+    approve(db)
+    assert "/privacy/" in delivered(db)[-1]
+    say(db, "Oui")
+    assert case_of(db)["consent_at"]

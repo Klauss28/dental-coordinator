@@ -289,13 +289,24 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
         elif words.says_no(body):
             consent_no = True
             reasons.append("The patient did not agree to the privacy notice.")
-    elif body and case["consent_at"] is not None and words.takes_consent_back(body):
+    elif (
+        body
+        and case["consent_at"] is not None
+        and (
+            words.takes_consent_back(body)
+            or (words.says_only_no(body) and _just_said_yes(db, case_id, message_id))
+        )
+    ):
         cases.remove_consent(db, case_id)
         audit.record(db, case["clinic_id"], None, "consent", case_id)
         consent_no = True
         reasons.append(
             "The patient takes the consent back or sets a limit on their data. The consent was "
             "cleared. Read the message and answer it personally."
+        )
+    elif body and case["consent_at"] is not None and words.says_only_no(body):
+        reasons.append(
+            "The patient answered no. If that is about the privacy consent, remove it on this page."
         )
 
     # What they asked for, found by the words of the price folder.
@@ -373,6 +384,24 @@ def _we_asked_for_consent(db: sqlite3.Connection, case: sqlite3.Row, clinic: sql
         (case["id"],),
     ).fetchone()
     return last is not None and _privacy_prefix(clinic) in last["text"]
+
+
+def _just_said_yes(db: sqlite3.Connection, case_id: int, message_id: int) -> bool:
+    """The patient's message before this one was the yes, and nothing went out in between, so a
+    bare "no" now can only be about the consent."""
+    before = db.execute(
+        """SELECT id, text FROM messages WHERE case_id = ? AND direction = 'in' AND id < ?
+           ORDER BY id DESC LIMIT 1""",
+        (case_id, message_id),
+    ).fetchone()
+    if before is None or not words.says_yes(before["text"]):
+        return False
+    sent = db.execute(
+        """SELECT 1 FROM messages WHERE case_id = ? AND direction = 'out' AND status = 'sent'
+           AND id > ? LIMIT 1""",
+        (case_id, before["id"]),
+    ).fetchone()
+    return sent is None
 
 
 def _privacy_prefix(clinic: sqlite3.Row) -> str:
