@@ -562,7 +562,8 @@ def _tokens(raw: str) -> list[str]:
 # Taking the consent back: what is asked, and what it is about. "Cancellate l'appuntamento" or
 # "ho cambiato idea, due corone" is about something else and leaves the consent as it is.
 _CONSENT = (
-    r"(?:consenso|consentement|consent|autorizzazione|autorisation|permission|accord|accordo)"
+    r"(?:consenso|consentement|consent|autorizzazione|autorisation|permission"
+    r"|(?<!d )accordo?)"
 )
 _DATA = (
     r"(?:(?:miei|mie|vostri|tutti i|personali|i) dati|dati (?:personali|miei)"
@@ -576,7 +577,7 @@ _PICTURE_OF_MINE = (
 _GAP = r"(?: \w+){0,3}? "
 _WITHDRAW = (
     r"(?:ritir\w+|revoc\w+|retire[rz]?|revoqu\w+|withdraw\w*|revoke|annull\w+|annule[rz]?"
-    r"|cancel\w*|tak\w+ back)"
+    r"|cancel\w*|tak\w+ back|togli\w*|tolga|enlev\w+|remov\w+)"
 )
 _DELETE = (
     r"(?:cancell\w+|elimin\w+|rimuov\w+|supprim\w+|suppression|effac\w+|retire[rz]?|delet\w+"
@@ -603,7 +604,8 @@ _LIMIT = (
 _NOT_ANY_MORE = (
     "non acconsento", "non do il consenso", "non do piu il consenso", "non sono piu d accordo",
     "je ne consens pas", "je ne consens plus", "je ne suis plus d accord", "plus d accord du tout",
-    "non autorizzo piu", "je n autorise plus", "je ne vous autorise plus",
+    "ritiro tutto", "annullate tutto", "annulla tutto", "je retire tout", "annulez tout",
+    "i withdraw", "non autorizzo piu", "je n autorise plus", "je ne vous autorise plus",
     "i do not consent", "i don t consent", "i no longer agree", "i no longer consent",
     "i don t agree anymore", "i do not agree anymore", "cancellami", "cancellatemi",
     "dimenticatemi", "oubliez moi", "supprimez moi", "effacez moi", "forget me", "delete me",

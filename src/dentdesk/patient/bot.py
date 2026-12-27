@@ -547,7 +547,8 @@ def _reply(
         if said["n"] >= 3:
             stuck = True
             reasons.append(
-                "The treatment the patient wants is not in the price folder's words. Ask them."
+                "The assistant found no treatment from the price folder in what the patient wrote. "
+                "Read the last message and answer it."
             )
             if texts["neutral"] not in parts:
                 parts.append(texts["neutral"])
