@@ -7,7 +7,7 @@ import pytest
 from conftest import JPEG, PNG
 from dentdesk import audit, config, outbox, storage
 from dentdesk.clinic import quotes
-from dentdesk.patient import bot, links
+from dentdesk.patient import bot, links, words
 from dentdesk.patient import webhook_routes as hook
 from patient_support import (
     DURRES,
@@ -610,3 +610,30 @@ def test_a_yes_after_a_withdrawal_brings_the_question_back(db):
     assert "/privacy/" in delivered(db)[-1]
     say(db, "Oui")
     assert case_of(db)["consent_at"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "voglio vedere i miei dati",
+        "mi mandate una copia dei miei dati?",
+        "je voudrais une copie de mes données",
+        "please send me a copy of my data",
+        "Quali dati personali avete?",
+    ],
+)
+def test_a_request_for_the_own_data_gets_its_own_reason(db, text):
+    say(db, "Buongiorno, vorrei due impianti")
+    approve(db)
+    say(db, "Sì")
+    say(db, text)
+    case = case_of(db)
+    assert case["consent_at"] and "asks about their own data" in case["desk_reason"]
+    assert "price folder" not in case["desk_reason"]
+    assert "cannot answer" not in case["desk_reason"]
+
+
+def test_other_data_words_are_no_request(db):
+    assert not words.asks_for_their_data("Where can I see the price data?")
+    assert not words.asks_for_their_data("Dove trovo i dati della clinica?")
+    assert not words.asks_for_their_data("I miei dati: nato il 3 maggio 1980")

@@ -656,6 +656,17 @@ def says_only_no(text: str) -> bool:
     return rest != plain and set(rest.split()) <= _AROUND_A_NO
 
 
+_COPY = re.compile(
+    r"\b(?:copi[ae]|copy|vedere|veder|voir|see|consulter|consultare|access\w*|acces|quali|quelles"
+    rf"|which|what){_GAP}{_DATA}\b"
+)
+
+
+def asks_for_their_data(text: str) -> bool:
+    """The patient wants a copy of their data, or to know what the clinic holds."""
+    return bool(_COPY.search(normalise(text[:4000])))
+
+
 _STOP = (
     "smettetela di scriver", "smettete di scriver", "smettetela di scrivermi",
     "non voglio piu messaggi", "je ne veux plus de messages", "no more messages",

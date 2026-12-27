@@ -281,7 +281,7 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
     discount = bool(body) and words.asks_discount(body)
 
     # Consent: only a clear answer to our question counts.
-    consent_no = False
+    consent_no = for_person = False
     if body and case["consent_at"] is None and _we_asked_for_consent(db, case, clinic):
         unclear = words.takes_consent_back(body) or words.asks_to_stop(body)
         if words.says_yes(body) and not unclear:
@@ -309,6 +309,16 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
         reasons.append(
             "The patient answered no. If that is about the privacy consent, remove it on this page."
         )
+        for_person = True
+    if body and words.asks_to_stop(body):
+        for_person = True
+        reasons.append("The patient asks not to be written to any more. Decide before you reply.")
+    if body and words.asks_for_their_data(body):
+        for_person = True
+        reasons.append(
+            "The patient asks about their own data. The law sets a deadline for the answer. The "
+            "export on this page makes the copy."
+        )
 
     # What they asked for, found by the words of the price folder.
     entries = db.execute(
@@ -329,17 +339,15 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
     # For every message, also when the patient already wrote the next one.
     if not alarm:
         other = _price_answer(db, case, found, asks, discount, reasons)
-        if not other and not found.matches and not asks and not discount:
+        if for_person:
+            other = True
+        elif not other and not found.matches and not asks and not discount:
             other = bool(body) and not consent_no and _unhandled_question(body)
             if other:
                 reasons.append(
                     "The patient asks something the assistant cannot answer (hours, address, "
                     "guarantee or similar)."
                 )
-
-    if body and words.asks_to_stop(body):
-        other = True
-        reasons.append("The patient asks not to be written to any more. Decide before you reply.")
 
     case = _case(db, case_id)
     wished = db.execute("SELECT COUNT(*) AS n FROM wishes WHERE case_id = ?", (case_id,)).fetchone()
