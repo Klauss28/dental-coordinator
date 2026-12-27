@@ -556,19 +556,95 @@ def test_a_long_odd_answer_is_read_quickly(piece):
 
 
 @pytest.mark.parametrize(
-    ("text", "back"),
+    "text",
     [
-        ("Anzi no, aspetti, solo se non condividete i dati", True),
-        ("Attendez, seulement si vous ne gardez rien", True),
-        ("Ritiro il consenso", True),
-        ("J'ai changé d'avis", True),
-        ("Please delete my data", True),
-        ("No grazie, va bene così", False),
-        ("Non ho ancora la radiografia", False),
-        ("Je n'ai pas la radio, je viens en mai", False),
-        ("Vorrei venire solo a marzo", False),
-        ("Come usate i miei dati?", False),
+        "Anzi no, aspetti, solo se non condividete i dati",
+        "Attendez, seulement si vous ne gardez rien",
+        "Ritiro il consenso",
+        "Vorrei ritirare il mio consenso",
+        "Je retire mon consentement",
+        "je révoque mon consentement",
+        "I revoke my consent",
+        "I withdraw my consent",
+        "please stop using my data",
+        "please remove my data",
+        "erase my data",
+        "delete my x-ray",
+        "remove my photos",
+        "cancella i miei dati",
+        "elimina i miei dati",
+        "rimuovete i miei dati",
+        "Cancellate tutti i miei dati, per favore",
+        "cancellami dai vostri archivi",
+        "cancellate la mia radiografia",
+        "supprime mes données",
+        "retirez mes données",
+        "suppression de ma radio",
+        "oubliez-moi",
+        "I no longer agree",
+        "I don't agree anymore",
+        "non sono più d'accordo",
+        "je ne suis plus d'accord",
+        "non voglio più che usiate i miei dati",
+        "je ne veux plus que vous gardiez mes données",
+        "don't share my data",
+        "non condividete i miei dati",
+        "use my data only for the quote",
+        "usate i miei dati solo per il preventivo",
     ],
 )
-def test_taking_the_consent_back_is_heard(text, back):
-    assert words.takes_consent_back(text) is back
+def test_taking_the_consent_back_is_heard(text):
+    assert words.takes_consent_back(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No grazie, va bene così",
+        "Non ho ancora la radiografia",
+        "Je n'ai pas la radio, je viens en mai",
+        "Vorrei venire solo a marzo",
+        "Come usate i miei dati?",
+        "non so la data esatta",
+        "non riesco a venire in questa data",
+        "non ho i dati della radiografia",
+        "I don't have the data",
+        "not now, I will send the data tomorrow",
+        "Please keep me posted, don't hurry",
+        "I will keep the appointment, not cancel it",
+        "I don't want to share the room with anyone",
+        "ne partagez pas le prix avec ma femme",
+        "cancellate l'appuntamento di domani, non posso",
+        "Annullate la visita di lunedì",
+        "ho cambiato idea, preferisco due corone",
+        "I changed my mind, I want crowns instead",
+        "actually no, I mean 3 implants",
+        "finalement non, plutôt une couronne",
+        "anzi no, domani non posso",
+        "je ne suis pas d'accord avec le prix",
+        "Dovete rimuovere un dente, vi mando la radiografia",
+        "Je retire un implant du devis",
+        "Vous gardez ma radio pour la visite ?",
+        "Grazie, vi ho mandato la mia radiografia",
+        "Quanto tempo devo tenere la mascherina?",
+    ],
+)
+def test_an_ordinary_message_leaves_the_consent(text):
+    assert not words.takes_consent_back(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "stop"),
+    [
+        ("STOP", True),
+        ("non scrivetemi più", True),
+        ("ne m'écrivez plus", True),
+        ("laissez-moi tranquille", True),
+        ("stop writing to me", True),
+        ("Il dolore non si è fermato, stop", False),
+        ("Scrivetemi domani", False),
+        ("Non posso scrivere ora", False),
+    ],
+)
+def test_a_wish_for_no_more_messages_is_heard(text, stop):
+    assert words.asks_to_stop(text) is stop

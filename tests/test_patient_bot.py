@@ -556,3 +556,19 @@ def test_a_yes_taken_back_clears_the_consent_and_calls_the_desk(db):
     )
     say(db, "Va bene, sì")
     assert case_of(db)["consent_at"]
+
+
+def test_a_changed_date_leaves_the_consent_and_stop_calls_the_desk(db):
+    say(db, "Buongiorno, vorrei due impianti")
+    approve(db)
+    say(db, "Sì")
+    say(db, "Non so la data esatta, ho cambiato idea su febbraio")
+    assert case_of(db)["consent_at"]
+    say(db, "Non scrivetemi più")
+    assert case_of(db)["needs_desk"] == 1
+    assert (
+        "not to be written to"
+        in db.execute(
+            "SELECT note FROM messages WHERE status = 'draft' ORDER BY id DESC"
+        ).fetchone()[0]
+    )

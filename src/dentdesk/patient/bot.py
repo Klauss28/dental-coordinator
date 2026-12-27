@@ -325,6 +325,10 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
                     "guarantee or similar)."
                 )
 
+    if body and words.asks_to_stop(body):
+        other = True
+        reasons.append("The patient asks not to be written to any more. Decide before you reply.")
+
     case = _case(db, case_id)
     wished = db.execute("SELECT COUNT(*) AS n FROM wishes WHERE case_id = ?", (case_id,)).fetchone()
     if case["consent_at"] is not None or wished["n"] or in_files:

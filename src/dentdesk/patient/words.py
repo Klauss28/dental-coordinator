@@ -547,33 +547,76 @@ def _tokens(raw: str) -> list[str]:
     return normalise(raw).split()
 
 
-_TAKES_BACK = (
-    "anzi no", "ritiro il consenso", "ritiro il mio consenso", "revoco", "ho cambiato idea",
-    "ci ho ripensato", "non acconsento", "non sono piu d accordo", "non do il consenso",
-    "je retire", "j ai change d avis", "finalement non", "en fait non", "je ne consens pas",
-    "je ne suis plus d accord", "je ne suis pas d accord", "i withdraw", "changed my mind",
-    "actually no", "i do not consent", "i don t consent", "cancellate i miei dati",
-    "cancellate tutto", "supprimez mes donnees", "effacez mes donnees", "effacez tout",
-    "supprimez tout", "delete my data", "delete everything",
-)  # fmt: skip
-_TO_THE_CLINIC = re.compile(
-    r"\b(?:gardez|conservez|partagez|supprimez|effacez|transmettez|vendez|condivid(?:ete|iate)"
-    r"|conserv(?:ate|iate)|tenete|cancell(?:ate|iate)|elimin(?:ate|iate)|vend(?:ete|iate)"
-    r"|trasmett(?:ete|iate)|delete|share|keep|store|sell|dati|donnees|data)\b"
+# Taking the consent back: what is asked, and what it is about. "Cancellate l'appuntamento" or
+# "ho cambiato idea, due corone" is about something else and leaves the consent as it is.
+_CONSENT = r"(?:consenso|consentement|consent|autorizzazione|autorisation|permission)"
+_DATA = (
+    r"(?:(?:miei|mie|vostri|tutti i|personali|i) dati|dati (?:personali|miei)"
+    r"|(?:mes|vos|les|ces) donnees|donnees personnelles"
+    r"|(?:my|the|personal|all) (?:personal )?data)"
 )
-_LIMIT = re.compile(
-    r"\b(?:non|ne|pas|not|don|never|solo|soltanto|seulement|uniquement|only|unless|condizione"
-    r"|condition|patto|reserve|riserva|purche|pourvu)\b"
+_PICTURE_OF_MINE = (
+    r"(?:(?:la mia|le mie|mia|ma|mes|my) "
+    r"(?:radio\w*|x rays?|xrays?|foto|photos?|pictures?|lastr[ae]))"
+)
+_GAP = r"(?: \w+){0,3}? "
+_WITHDRAW = r"(?:ritir\w+|revoc\w+|retire[rz]?|revoqu\w+|withdraw\w*|revoke|annull\w+|annule[rz]?)"
+_DELETE = (
+    r"(?:cancell\w+|elimin\w+|rimuov\w+|supprim\w+|suppression|effac\w+|retire[rz]?|delet\w+"
+    r"|eras\w+|remov\w+|forget|distrugg\w+|detrui\w+)"
+)
+_HANDLE = (
+    r"(?:us(?:ate|are|iate|i|ing|e)|utilizz\w+|utilis\w+|tene\w+|teniate|conserv\w+|condivid\w+"
+    r"|trasmett\w+|vend\w+|gard\w+|partag\w+|transmet\w+|donne[rz]|keep\w*|stor(?:e|ing)"
+    r"|shar(?:e|ing)|sell\w*|give|pass)"
+)
+_REFUSE = (
+    r"(?:non|ne|pas|not|don t|dont|never|jamais|stop|smett\w+|arrete\w*|basta|senza|sans|without)"
+)
+_LIMIT = (
+    r"(?:solo|soltanto|seulement|uniquement|only|unless|purche|pourvu|a patto|a condi\w+"
+    r"|on condition)"
+)
+_NOT_ANY_MORE = (
+    "non acconsento", "non do il consenso", "non do piu il consenso", "non sono piu d accordo",
+    "je ne consens pas", "je ne consens plus", "je ne suis plus d accord", "plus d accord du tout",
+    "i do not consent", "i don t consent", "i no longer agree", "i no longer consent",
+    "i don t agree anymore", "i do not agree anymore", "cancellami", "cancellatemi",
+    "dimenticatemi", "oubliez moi", "supprimez moi", "effacez moi", "forget me", "delete me",
+    "remove me", "cancellate tutto", "cancella tutto", "effacez tout", "supprimez tout",
+    "delete everything", "erase everything",
+)  # fmt: skip
+_BACK = re.compile(
+    rf"\b(?:{_WITHDRAW}{_GAP}{_CONSENT}"
+    rf"|{_DELETE}(?: \w+){{0,2}}? (?:{_DATA}|{_PICTURE_OF_MINE})"
+    rf"|{_REFUSE}(?: \w+){{0,5}}? {_HANDLE}{_GAP}(?:{_DATA}|{_PICTURE_OF_MINE})"
+    rf"|{_HANDLE}{_GAP}{_DATA}{_GAP}{_LIMIT}"
+    rf"|{_LIMIT}{_GAP}{_HANDLE}"
+    rf"|{_LIMIT}{_GAP}{_DATA}{_GAP}(?:rest\w+|stay\w*|remain\w*))\b"
 )
 
 
 def takes_consent_back(text: str) -> bool:
-    """After a yes: the patient takes it back, or sets a limit on their data. Then the consent is
-    cleared and a person reads the message."""
+    """After a yes: the patient takes it back, wants the data gone, or sets a limit on its use.
+    Then the consent is cleared and a person reads the message."""
     plain = normalise(text[:4000])
-    if _has(f" {plain} ", _TAKES_BACK):
-        return True
-    return bool(_TO_THE_CLINIC.search(plain) and _LIMIT.search(plain))
+    return _has(f" {plain} ", _NOT_ANY_MORE) or bool(_BACK.search(plain))
+
+
+_STOP = (
+    "unsubscribe", "leave me alone", "stop writing", "stop messaging", "stop contacting",
+    "don t write to me", "do not write to me", "don t contact me", "do not contact me",
+    "non scrivetemi", "non scrivermi", "non contattatemi", "smettete di scrivermi",
+    "lasciatemi in pace", "lasciatemi stare", "ne m ecrivez plus", "ne me contactez plus",
+    "arretez de m ecrire", "laissez moi tranquille", "ne plus etre contacte",
+    "non voglio essere contattato", "non voglio essere contattata",
+)  # fmt: skip
+
+
+def asks_to_stop(text: str) -> bool:
+    """The patient wants no more messages. A person has to see that before anything else goes."""
+    plain = normalise(text[:4000])
+    return plain in {"stop", "basta"} or _has(f" {plain} ", _STOP)
 
 
 # ---------------------------------------------------------------------------------------------
