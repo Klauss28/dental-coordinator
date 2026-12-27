@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit" if entry else "Add" }} a price entry · Dental desk{% endblock %}
+{% block content %}
+<h1>{{ "Edit the entry" if entry else "Add an entry" }}</h1>
+<p><a href="/prices">Back to the price folder</a></p>
+
+{% if problems %}
+<div class="note bad" role="alert">
+  <p><strong>Not saved.</strong></p>
+  <ul>{% for text in problems %}<li>{{ text }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if entry and entry.approved_by %}
+<p class="note warn">This entry is approved. If you change anything, also a single word, the approval is taken away and a dentist has to approve it again.</p>
+{% endif %}
+
+<form class="box" method="post" action="{{ '/prices/%d/edit' % entry.id if entry else '/prices/new' }}">
+  <div class="row">
+    <div><label for="f-code">Code</label><input id="f-code" name="code" value="{{ form.code }}" maxlength="40" required></div>
+    <div>
+      <label for="f-unit">Priced</label>
+      <select id="f-unit" name="unit">
+        {% for key, label in units.items() %}<option value="{{ key }}"{% if form.unit == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div><label for="f-price">Price in euro</label><input id="f-price" name="price" value="{{ form.price }}" inputmode="decimal" maxlength="20" required></div>
+  </div>
+
+  <h2>Names</h2>
+  <p class="soft">What the patient reads in the answer, in their language.</p>
+  <label for="f-name_it">Name in Italian</label><input id="f-name_it" name="name_it" value="{{ form.name_it }}" maxlength="80" required>
+  <label for="f-name_fr">Name in French</label><input id="f-name_fr" name="name_fr" value="{{ form.name_fr }}" maxlength="80" required>
+  <label for="f-name_en">Name in English</label><input id="f-name_en" name="name_en" value="{{ form.name_en }}" maxlength="80" required>
+
+  <h2>Words patients use</h2>
+  <p class="soft">Separate them with commas, for example "corona in zirconio, corone in zirconio". Case and accents do not matter. A longer phrase wins over a shorter one. Give a word to one entry only.</p>
+  <label for="f-words_it">Words in Italian</label><textarea id="f-words_it" name="words_it" maxlength="2000">{{ form.words_it }}</textarea>
+  <label for="f-words_fr">Words in French</label><textarea id="f-words_fr" name="words_fr" maxlength="2000">{{ form.words_fr }}</textarea>
+  <label for="f-words_en">Words in English</label><textarea id="f-words_en" name="words_en" maxlength="2000">{{ form.words_en }}</textarea>
+
+  <div class="actions">
+    <button type="submit">Save</button>
+    <a class="button plain" href="/prices">Cancel</a>
+  </div>
+</form>
+{% endblock %}

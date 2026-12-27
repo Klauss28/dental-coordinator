@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Activity · Dental desk{% endblock %}
+{% block content %}
+<h1>Activity</h1>
+<form class="searchbar" method="get" action="/activity">
+  <label for="case">Only one case (number)</label>
+  <div class="searchrow">
+    <input id="case" name="case" inputmode="numeric" value="{{ case_filter if case_filter is not none else '' }}" maxlength="10">
+    <button type="submit">Filter</button>
+    {% if case_filter is not none %}<a class="button plain" href="/activity">Show all</a>{% endif %}
+  </div>
+</form>
+<p class="soft">{{ total }} {{ "entry" if total == 1 else "entries" }}, newest first. Names and message texts are never written here.</p>
+<div class="scroll">
+<table class="stack">
+  <caption class="sr">Who did what</caption>
+  <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Case</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.at|time }}</td>
+      <td data-label="Who">{{ row.who if row.who else "the app" }}</td>
+      <td data-label="What">{{ words.get(row.action, row.action) }}</td>
+      <td data-label="Case">{% if row.case_id is none %}-{% elif row.case_exists %}<a href="/cases/{{ row.case_id }}">Case {{ row.case_id }}</a>{% else %}Case {{ row.case_id }} <span class="soft">(deleted)</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="soft">Nothing here.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if number > 1 %}<a class="button plain small" href="/activity?number={{ number - 1 }}{% if case_filter is not none %}&amp;case={{ case_filter }}{% endif %}">Newer</a>{% endif %}
+  <span>Page {{ number }} of {{ pages }}</span>
+  {% if number < pages %}<a class="button plain small" href="/activity?number={{ number + 1 }}{% if case_filter is not none %}&amp;case={{ case_filter }}{% endif %}">Older</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

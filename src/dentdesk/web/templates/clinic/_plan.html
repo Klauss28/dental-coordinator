@@ -1,0 +1,85 @@
+<section class="card" id="plan">
+  <h2>Trip and visits</h2>
+
+  <form method="post" action="/cases/{{ case.id }}/trip">
+    <p class="soft">{% if plan.travel_text %}The patient wrote about their trip: "{{ plan.travel_text }}"{% else %}The patient has not said when they come.{% endif %}</p>
+    <div class="row">
+      <div><label for="p-arrive">Arrives on</label><input id="p-arrive" type="date" name="arrive_on" value="{{ plan.arrive_on }}"></div>
+      <div><label for="p-leave">Leaves on</label><input id="p-leave" type="date" name="leave_on" value="{{ plan.leave_on }}"></div>
+      <div><button class="plain" type="submit">Save the trip</button></div>
+    </div>
+  </form>
+
+  <h3>Visits</h3>
+  {% if plan.visits %}
+  <ul class="visit-list">
+    {% for v in plan.visits %}
+    <li>
+      <p><strong>{{ v.start|time }}</strong>, {{ v.minutes }} min until {{ v.until }}: {{ v.purpose_label }}
+        {% if v.past %}<span class="tag">past</span>{% endif %}</p>
+      {% if v.clashes %}<p class="note warn">This overlaps a visit of {{ v.clashes|join(", ") }}. Check that the clinic can do both.</p>{% endif %}
+      <form method="post" action="/cases/{{ case.id }}/visits/{{ v.id }}/move">
+        <div class="row">
+          <div><label for="mv-day-{{ v.id }}">Day</label><input id="mv-day-{{ v.id }}" type="date" name="day" value="{{ v.day }}" required></div>
+          <div><label for="mv-at-{{ v.id }}">Time</label><input id="mv-at-{{ v.id }}" type="time" name="at" value="{{ v.at }}" required></div>
+          <div>
+            <label for="mv-min-{{ v.id }}">Minutes</label>
+            <select id="mv-min-{{ v.id }}" name="minutes">
+              {% for m in plan.minutes_options %}<option value="{{ m }}"{% if m == v.minutes %} selected{% endif %}>{{ m }}</option>{% endfor %}
+              {% if v.minutes not in plan.minutes_options %}<option value="{{ v.minutes }}" selected>{{ v.minutes }}</option>{% endif %}
+            </select>
+          </div>
+          <div><button class="plain small" type="submit">Move</button></div>
+        </div>
+      </form>
+      <form method="post" action="/cases/{{ case.id }}/visits/{{ v.id }}/cancel">
+        <button class="danger small" type="submit">Cancel this visit</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No visit is planned yet.</p>
+  {% endif %}
+  {% if plan.cancelled %}
+  <p class="soft">Cancelled: {% for c in plan.cancelled %}{{ c.start|time }} ({{ c.purpose_label }}){{ ", " if not loop.last }}{% endfor %}</p>
+  {% endif %}
+
+  <h3>Add a visit</h3>
+  <p class="soft">Times are Tirana time.{% if plan.arrive_on %} The visit has to fall inside the trip.{% endif %}</p>
+  <form method="post" action="/cases/{{ case.id }}/visits">
+    <div class="row">
+      <div><label for="v-day">Day</label><input id="v-day" type="date" name="day" min="{{ plan.today }}"{% if plan.arrive_on %} value="{{ plan.arrive_on }}"{% endif %} required></div>
+      <div><label for="v-at">Time</label><input id="v-at" type="time" name="at" value="09:00" required></div>
+      <div>
+        <label for="v-min">Minutes</label>
+        <select id="v-min" name="minutes">
+          {% for m in plan.minutes_options %}<option value="{{ m }}"{% if m == 60 %} selected{% endif %}>{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="v-purpose">For</label>
+        <select id="v-purpose" name="purpose">
+          {% for key, label in plan.purposes.items() %}<option value="{{ key }}"{% if key == "first" and not plan.visits %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><button type="submit">Add the visit</button></div>
+    </div>
+  </form>
+
+  <h3>Message with the dates</h3>
+  {% if plan.draft_waiting %}
+  <p class="note good">A message with the dates is waiting for your approval in the conversation. If you change a visit now, that message is dropped and you make a new one.</p>
+  {% endif %}
+  {% if plan.stale %}
+  <p class="note warn">The dates changed since the last message to the patient. The patient has not been told. Draft a new message.</p>
+  {% endif %}
+  {% if plan.visits %}
+  <form method="post" action="/cases/{{ case.id }}/visits/draft-message">
+    <button class="plain" type="submit">Draft a message with the dates</button>
+    <span class="soft">It is only a draft. Nothing goes out until someone approves it.</span>
+  </form>
+  {% else %}
+  <p class="soft">Add a visit to draft the message.</p>
+  {% endif %}
+</section>

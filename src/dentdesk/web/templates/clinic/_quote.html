@@ -1,0 +1,124 @@
+<section class="card" id="quote">
+  <h2>Personal quote</h2>
+  {% set q = quote %}
+  {% if not q.current %}
+    <p>No quote yet. A draft is made from what the patient asked for, with the prices of your folder. A dentist changes it and approves it before it goes out.</p>
+    <p class="soft">{{ q.wishes }} treatment{{ "" if q.wishes == 1 else "s" }} found in the patient's messages.</p>
+    <form method="post" action="/cases/{{ case.id }}/quote/start">
+      <button type="submit">Start a draft quote</button>
+    </form>
+  {% else %}
+    {% set cur = q.current %}
+    <p>
+      Version {{ cur.version }}:
+      {% if cur.status == "draft" %}<span class="tag warn">Draft, not sent</span>
+      {% else %}<span class="tag good">Approved and sent</span>{% if q.approver %} by {{ q.approver.name }}{% endif %}{% endif %}
+    </p>
+
+    {% if plan is defined and plan.quote_ends %}
+    <p class="note warn">This quote is valid until {{ plan.quote_ends|day }}, before the trip and the visits are over. {% if plan.quote_is_draft %}Check the date before you approve it.{% else %}If the price still holds, make a new version with a later date.{% endif %}</p>
+    {% endif %}
+
+    {% if cur.status == "draft" %}
+      {% if q.no_number %}
+      <p class="note warn">The patient gave no number for: {{ q.no_number|join(", ") }}. The quantity is 1. Check it with the patient.</p>
+      {% endif %}
+      <form method="post" action="/cases/{{ case.id }}/quote/save">
+        <input type="hidden" name="quote_id" value="{{ cur.id }}">
+        <div class="scroll">
+        <table class="quote-lines">
+          <thead><tr><th>Treatment</th><th class="num">Number</th><th class="num">Price each, €</th><th>Remove</th></tr></thead>
+          <tbody>
+          {% for line in q.lines %}
+          <tr>
+            <td data-label="Treatment"><input name="description" value="{{ line.description }}" maxlength="120" aria-label="Line {{ loop.index }}: text"></td>
+            <td data-label="Number"><input class="qty" name="quantity" value="{{ line.quantity }}" inputmode="numeric" maxlength="2" aria-label="Line {{ loop.index }}: number"></td>
+            <td data-label="Price each, €"><input class="money" name="price" value="{{ line.price }}" inputmode="decimal" maxlength="12" aria-label="Line {{ loop.index }}: price each"></td>
+            <td><label class="check"><input type="checkbox" name="remove" value="{{ loop.index0 }}"><span>Remove</span></label></td>
+          </tr>
+          {% endfor %}
+          {% for n in q.extra_rows %}
+          <tr>
+            <td data-label="Treatment"><input name="description" maxlength="120" aria-label="New line {{ loop.index }}: text"></td>
+            <td data-label="Number"><input class="qty" name="quantity" inputmode="numeric" maxlength="2" aria-label="New line {{ loop.index }}: number"></td>
+            <td data-label="Price each, €"><input class="money" name="price" inputmode="decimal" maxlength="12" aria-label="New line {{ loop.index }}: price each"></td>
+            <td></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <p class="soft">An empty row is ignored. A line may stay without a price while you work, but the quote cannot be sent like that.</p>
+
+        <div class="row">
+          <div>
+            <label for="q-folder">Add a line from the price folder</label>
+            <select id="q-folder" name="folder_price">
+              <option value="">Choose an entry</option>
+              {% for entry in q.folder %}<option value="{{ entry.id }}">{{ entry.name_en }} ({{ entry.price_cents|eur }})</option>{% endfor %}
+            </select>
+          </div>
+          <div><label for="q-folder-n">Number</label><input id="q-folder-n" name="folder_quantity" inputmode="numeric" maxlength="2" placeholder="1"></div>
+        </div>
+
+        <label for="q-note">Note to the patient (optional)</label>
+        <textarea id="q-note" name="note" maxlength="600">{{ cur.note }}</textarea>
+        <label for="q-valid">Valid until</label>
+        <input id="q-valid" type="date" name="valid_until" value="{{ q.valid_until }}">
+        <div class="actions"><button type="submit">Save</button></div>
+      </form>
+    {% else %}
+      <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Treatment</th><th class="num">Number</th><th class="num">Price each</th><th class="num">Sum</th></tr></thead>
+        <tbody>
+        {% for line in q.lines %}
+        <tr><td>{{ line.description }}</td><td class="num" data-label="Number">{{ line.quantity }}</td><td class="num" data-label="Price each">{{ line.price_cents|eur(case.language) if line.price_cents is not none else "-" }}</td><td class="num" data-label="Sum">{{ line.sum_cents|eur(case.language) if line.sum_cents is not none else "-" }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% if cur.note %}<p>Note: {{ cur.note }}</p>{% endif %}
+      {% if cur.valid_until %}<p>Valid until {{ cur.valid_until|day }}.</p>{% endif %}
+    {% endif %}
+
+    <p><strong>Total: {{ q.total_cents|eur(case.language) }}</strong>{% if q.has_open_price %} <span class="tag warn">a line has no price</span>{% endif %}</p>
+
+    <h3>The message the patient gets</h3>
+    <div class="bubble out">{{ q.preview }}</div>
+
+    {% if cur.status == "draft" %}
+      {% if q.problems %}
+      <div class="note warn"><p>Before it can go out:</p><ul>{% for text in q.problems %}<li>{{ text }}</li>{% endfor %}</ul></div>
+      {% endif %}
+      {% if user.is_dentist %}
+      <form method="post" action="/cases/{{ case.id }}/quote/approve">
+        <input type="hidden" name="quote_id" value="{{ cur.id }}">
+        <input type="hidden" name="fingerprint" value="{{ q.fingerprint }}">
+        <p class="soft">You approve the quote exactly as shown here. If someone changes it first, it is not sent.</p>
+        <button type="submit">Approve and send to the patient</button>
+      </form>
+      {% else %}
+      <p class="note">Only a dentist can approve and send the quote. Save your changes, then ask a dentist.</p>
+      {% endif %}
+    {% else %}
+      <form method="post" action="/cases/{{ case.id }}/quote/new-version">
+        <button class="plain" type="submit">Make a new version</button>
+        <span class="soft">The old one stays valid until the new one is approved.</span>
+      </form>
+    {% endif %}
+
+    {% if q.older %}
+    <details>
+      <summary>Older versions ({{ q.older|length }})</summary>
+      {% for old in q.older %}
+      <h3>Version {{ old.quote.version }}: {{ old.quote.status }}</h3>
+      <ul>
+        {% for line in old.lines %}<li>{{ line.quantity }} × {{ line.description }}: {{ line.sum_cents|eur(case.language) if line.sum_cents is not none else "no price" }}</li>{% endfor %}
+      </ul>
+      <p>Total: {{ old.total_cents|eur(case.language) }}{% if old.quote.valid_until %}. Valid until {{ old.quote.valid_until|day }}.{% endif %}</p>
+      {% endfor %}
+    </details>
+    {% endif %}
+  {% endif %}
+</section>

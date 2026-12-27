@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Calendar · Dental desk{% endblock %}
+{% block content %}
+<h1>Calendar</h1>
+<p class="actions">
+  {% if past %}
+  <a class="button plain" href="/calendar">Show the coming days</a>
+  {% else %}
+  <a class="button plain" href="/calendar?past=1">Show past visits</a>
+  {% endif %}
+</p>
+<p class="soft">{% if past %}Past visits, the latest first.{% else %}Visits from today on. Times are Tirana time.{% endif %}</p>
+
+{% for d in days %}
+<section class="card" aria-labelledby="day-{{ d.day }}">
+  <h2 id="day-{{ d.day }}">{{ d.day|day }}</h2>
+  <ul class="agenda">
+    {% for e in d.events %}
+    <li>
+      <span class="when">{{ e.from }}-{{ e.to }}</span>
+      <span>
+        {% if e.case_id %}<a href="/cases/{{ e.case_id }}#plan">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}
+        {% if e.patient %}<br><small>{{ e.patient }}{% if e.purpose %} · {{ e.purpose }}{% endif %}</small>{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="card">{% if past %}No past visits.{% else %}No visit is planned from today on.{% endif %}</p>
+{% endfor %}
+{% endblock %}

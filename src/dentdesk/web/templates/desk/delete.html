@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ title }} · Dental desk{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/cases/{{ case.id }}">&larr; Back to the case</a></p>
+<h1>Delete this patient</h1>
+<section class="card narrow-wide" aria-labelledby="goes-h">
+  <h2 id="goes-h">What will be deleted</h2>
+  <p>Case number {{ case.id }}, {{ title }}. This is gone for good:</p>
+  <ul>
+    <li>the name, the phone number and the details of the case</li>
+    <li>{{ counts.messages }} {{ "message" if counts.messages == 1 else "messages" }}, drafts and discarded drafts included</li>
+    <li>{{ counts.pictures }} {{ "picture" if counts.pictures == 1 else "pictures" }}, also from the disk</li>
+    <li>{{ counts.quotes }} {{ "quote" if counts.quotes == 1 else "quotes" }}, {{ counts.visits }} {{ "visit" if counts.visits == 1 else "visits" }} (and their calendar entries), {{ counts.reminders }} {{ "reminder" if counts.reminders == 1 else "reminders" }}</li>
+    <li>the consent and the upload links</li>
+  </ul>
+  <p>The activity list keeps the case number only: who opened, changed or deleted the case, and when.</p>
+  <p class="note bad"><strong>This cannot be undone.</strong> The law may require the clinic to keep a clinical record of a treatment. Export the data first if you are not sure.</p>
+  <p><a class="button plain" href="/cases/{{ case.id }}/export">Export as a ZIP file first</a></p>
+  <form method="post" action="/cases/{{ case.id }}/delete">
+    <label for="confirm">To confirm, type the case number: {{ case.id }}</label>
+    <input id="confirm" name="confirm" inputmode="numeric" autocomplete="off" required maxlength="20">
+    <div class="actions">
+      <button class="danger" type="submit">Delete for good</button>
+      <a class="button plain" href="/cases/{{ case.id }}">Keep the patient</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

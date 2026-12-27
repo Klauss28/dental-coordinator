@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Board · Dental desk{% endblock %}
+{% macro badges(card) %}{% for label in card.labels %}<span class="tag {{ 'bad' if label == 'Urgent' else 'warn' }}">{{ label }}</span> {% endfor %}{% endmacro %}
+{% block content %}
+<h1>Board</h1>
+<p class="summary" role="status">
+  {% if waiting %}<strong>{{ waiting|length }} {{ "patient waits" if waiting|length == 1 else "patients wait" }} for someone.</strong>{% else %}Nobody is waiting for you.{% endif %}
+</p>
+<form class="searchbar" method="get" action="/" role="search">
+  <label for="q">Find a patient by name or phone</label>
+  <div class="searchrow">
+    <input id="q" name="q" type="search" value="{{ query }}" maxlength="80" autocomplete="off">
+    <button type="submit">Search</button>
+    {% if query %}<a class="button plain" href="/">Show everyone</a>{% endif %}
+  </div>
+</form>
+{% if query %}<p class="soft">{{ found }} {{ "patient matches" if found == 1 else "patients match" }} "{{ query }}".</p>{% endif %}
+
+{% if waiting %}
+<section class="card waiting-list" aria-labelledby="waiting-h">
+  <h2 id="waiting-h">Waiting for you</h2>
+  <ul class="plainlist">
+    {% for card in waiting %}
+    <li class="waitrow">
+      <a href="/cases/{{ card.id }}">{{ card.name }}</a>
+      <span>{{ badges(card) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="board">
+  {% for column in columns %}
+  <section class="stage{% if not column.cards %} empty{% endif %}" aria-labelledby="stage-{{ column.key }}">
+    <h2 id="stage-{{ column.key }}">{{ column.label }} <span class="count">{{ column.total }}</span></h2>
+    {% if not column.cards %}
+    <p class="soft none">Nobody here.</p>
+    {% else %}
+    {% for card in column.cards %}
+    <article class="case-card{% if card.urgent %} urgent{% endif %}">
+      <h3><a class="stretch" href="/cases/{{ card.id }}" aria-describedby="card-{{ column.key }}-{{ card.id }}">{{ card.name }}</a></h3>
+      <div id="card-{{ column.key }}-{{ card.id }}">
+        {% if card.labels %}<p class="labels">{{ badges(card) }}</p>{% endif %}
+        <p class="meta">{{ LANGUAGE_NAMES[card.language] }} · {{ card.pictures }} {{ "X-ray" if card.pictures == 1 else "X-rays" }}</p>
+        <p class="asked">Asked for: {{ card.wishes if card.wishes else "not said yet" }}</p>
+        <p class="meta soft">Last wrote: {{ card.last }}</p>
+      </div>
+    </article>
+    {% endfor %}
+    {% if column.key == "closed" and column.total > column.cards|length %}
+    <p><a href="/?closed=all">Show all {{ column.total }} closed</a></p>
+    {% endif %}
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

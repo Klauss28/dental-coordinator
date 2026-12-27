@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Patient's phone · Dental desk{% endblock %}
+{% block content %}
+<p><a href="/simulator">All made-up patients</a></p>
+<h1>Phone {{ case.phone }}</h1>
+<p class="soft">Only what reached the phone is shown: sent messages and price answers. Drafts are not here until the desk approves them.</p>
+<div class="phone" aria-label="Conversation">
+  {% for item in items %}
+  <div class="bubble{% if item.mine %} mine{% endif %}">
+    {%- for text, href in item.pieces -%}
+      {%- if href -%}<a href="{{ href }}">{{ text }}</a>{%- else -%}{{ text }}{%- endif -%}
+    {%- endfor -%}
+    {% if item.pictures %}<br><small>{{ item.pictures }} picture(s) sent</small>{% endif %}
+  </div>
+  {% else %}
+  <p class="soft">Nothing yet.</p>
+  {% endfor %}
+</div>
+<form class="box" method="post" action="/simulator/{{ case.id }}/text">
+  <label for="text">Write as the patient</label>
+  <textarea id="text" name="text" required></textarea>
+  <div class="actions"><button type="submit">Send</button></div>
+</form>
+{% if pictures %}
+<form class="box" method="post" action="/simulator/{{ case.id }}/picture">
+  <label for="media">Send a made-up picture in the chat</label>
+  <select id="media" name="media">
+    {% for name in pictures %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+  </select>
+  <div class="actions"><button class="plain" type="submit">Send the picture</button></div>
+</form>
+{% endif %}
+{% endblock %}
