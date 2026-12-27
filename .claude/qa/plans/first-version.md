@@ -93,3 +93,11 @@ Quote approval (stale form, two tabs), price import by CSV, aftercare reminders 
 - Still asked again: English yeses with extra words ("Yes, that is fine, thank you", "ok yes, my name is David Brown, I come in May"), "Certo! Mi chiamo Giulia Fontana, a settembre", "Sì, ho la panoramica, la mando adesso".
 - Layout: board and case page with the three notices have no sideways scroll at 1280 and 375 px.
 - Test data: reuse of the same fake phone numbers between scripts points at an old case; give each script its own number range.
+
+## Seventh run (candidate for the pull request)
+- After a withdrawal (patient or desk button) "Sì", "No", "ok", "Oui", "d'accordo" do not give consent; only the answer to the new consent question counts. Check both ways: patient withdrawal and `POST /cases/{id}/consent action=remove`.
+- A request for the own data has its own desk reason ("asks about their own data ... the export on this page makes the copy"); the bare "no" notice no longer carries the treatment sentence.
+- Withdrawal phrases not yet understood (consent stays, desk sees the "treatment not in the price folder" reason): "togliete il mio consenso", "ritiro tutto", "annullate tutto, no", "I withdraw".
+- Full flow by hand for one Italian and one French patient: yes with name and month, picture, trip dates in the date boxes (quote validity follows), approve quote, visit, calendar entry, reminders (1, 14, 180 days after the last visit).
+- Deleting a case removes the picture file from disk (files table and folder both 4 afterwards), the calendar entry and the board card; the activity list keeps the case number only. The other clinic gets 404 for case page, picture, export and delete.
+- Script tip: run long batteries with `python -u` into a file and poll it; a pipe into `cut` loses everything when the command is killed. Never put a bare `python3 -` before a heredoc in the same command line.
