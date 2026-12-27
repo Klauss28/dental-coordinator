@@ -538,3 +538,21 @@ def test_the_first_of_two_quick_messages_still_calls_the_desk(db):
     payload["entry"] += more["entry"]
     hook.process(db, payload)
     assert delivered(db) == [] and case_of(db)["needs_desk"] == 1
+
+
+def test_a_yes_taken_back_clears_the_consent_and_calls_the_desk(db):
+    say(db, "Buongiorno, vorrei due impianti")
+    approve(db)
+    say(db, "Sì")
+    assert case_of(db)["consent_at"]
+    say(db, "Anzi no, aspetti, solo se non condividete i dati")
+    case = case_of(db)
+    assert case["consent_at"] is None and case["needs_desk"] == 1
+    assert (
+        "takes the consent back"
+        in db.execute(
+            "SELECT note FROM messages WHERE status = 'draft' ORDER BY id DESC"
+        ).fetchone()[0]
+    )
+    say(db, "Va bene, sì")
+    assert case_of(db)["consent_at"]

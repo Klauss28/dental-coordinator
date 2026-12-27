@@ -1,6 +1,7 @@
 """Reading what patients write: price entries, quantities, alarm words, yes and no, language."""
 
 import sqlite3
+import time
 
 import pytest
 
@@ -431,6 +432,28 @@ def test_a_no_to_something_else_does_not_quiet_the_alarm(text):
         "Oui, je viens en mai sous réserve de confidentialité",
         "Sì, mi chiamo Paola e non voglio pubblicità",
         "ok, I guess",
+        "ok mi chiamo Anna richiamatemi",
+        "allora sì però...",
+        "alors oui mais...",
+        "Sì, ma",
+        "Sì, vengo il 5 marzo oppure mai",
+        "Oui, je viens le 5 mars ou jamais",
+        "ok 👍 ma poi cancellate tutto eh",
+        "oui mais pas de pub svp",
+        "Sì, vorrei 3 faccette e che nessuno veda le mie foto",
+        "yes I want an implant and cancel everything",
+        "yes I need a crown please stop writing me",
+        "sì ho bisogno di una corona lasciatemi in pace",
+        "ok mi chiamo Anna lasciatemi stare",
+        "ok, I want crowns no consent",
+        "yes, I don't have the x-ray and I want to stop",
+        "oui, je n'ai pas la radio et je veux arrêter",
+        "ok, I want an implant tomorrow call me",
+        "oui oui oui, je veux une couronne rappelez-moi demain",
+        "ok mi chiamo Anna basta",
+        "sì vengo a marzo se resta segreto",
+        "sì, quanto costa cancellare tutto",
+        "sì, vi mando la foto a patto di riaverla",
         "va bene il prezzo",
         "va bene il prezzo?",
         "Il prezzo va bene",
@@ -462,6 +485,25 @@ def test_a_doubt_is_no_yes(text):
         "Oui, je n'ai pas la radio",
         "yes how much is it",
         "Oui, je viens en mai",
+        "Sì, mi chiamo Chiara Serra",
+        "si mi chiamo silvia nesi",
+        "Oui, je m'appelle Pascal Noël",
+        "sì, mi chiamo Sergio Pasini",
+        "Sii grazie",
+        "dacord",
+        "Bien sûr, aucun souci",
+        "Sìììì",
+        "sì grazie, buona giornata",
+        "oui, merci, bonne journée",
+        "sì, ho letto l'informativa",
+        "ok. my name is Marco Rossi",
+        "sì mi chiamo Maria Luisa Rossi",
+        "sì, vengo a marzo",
+        "yes, how much is an implant?",
+        "Sì, vorrei due impianti e una corona",
+        "Oui, je voudrais 4 implants en octobre",
+        "Sì 👍",
+        "si mi chiamo paola verdi",
         "Si, va bene",
         "Certo, sono d'accordo",
         "Va bene, procedete pure",
@@ -503,3 +545,30 @@ def test_a_doubt_is_no_yes(text):
 )
 def test_a_yes_after_a_greeting_counts(text):
     assert words.says_yes(text)
+
+
+@pytest.mark.parametrize("piece", ["e ", "ma ok ", "sì e ", "mi chiamo ", "vengo a ", "non ho la "])
+def test_a_long_odd_answer_is_read_quickly(piece):
+    started = time.perf_counter()
+    words.says_yes(("sì " + piece * 200)[:400])
+    words.says_yes("sì " + piece * 10)
+    assert time.perf_counter() - started < 1
+
+
+@pytest.mark.parametrize(
+    ("text", "back"),
+    [
+        ("Anzi no, aspetti, solo se non condividete i dati", True),
+        ("Attendez, seulement si vous ne gardez rien", True),
+        ("Ritiro il consenso", True),
+        ("J'ai changé d'avis", True),
+        ("Please delete my data", True),
+        ("No grazie, va bene così", False),
+        ("Non ho ancora la radiografia", False),
+        ("Je n'ai pas la radio, je viens en mai", False),
+        ("Vorrei venire solo a marzo", False),
+        ("Come usate i miei dati?", False),
+    ],
+)
+def test_taking_the_consent_back_is_heard(text, back):
+    assert words.takes_consent_back(text) is back

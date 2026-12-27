@@ -289,6 +289,14 @@ def _run(db: sqlite3.Connection, case_id: int, message_id: int) -> None:
         elif words.says_no(body):
             consent_no = True
             reasons.append("The patient did not agree to the privacy notice.")
+    elif body and case["consent_at"] is not None and words.takes_consent_back(body):
+        cases.remove_consent(db, case_id)
+        audit.record(db, case["clinic_id"], None, "consent", case_id)
+        consent_no = True
+        reasons.append(
+            "The patient takes the consent back or sets a limit on their data. The consent was "
+            "cleared. Read the message and answer it personally."
+        )
 
     # What they asked for, found by the words of the price folder.
     entries = db.execute(

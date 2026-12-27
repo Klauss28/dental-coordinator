@@ -7,7 +7,6 @@ import re
 import sqlite3
 import unicodedata
 from dataclasses import dataclass
-from functools import lru_cache
 
 # Written in the note of a message the app could not read, and read back by the bot.
 NOT_READABLE = "The patient sent something that is not text or a picture the app could store."
@@ -330,7 +329,8 @@ _NO_PHRASES = (
 )  # fmt: skip
 _NOT_A_NO = ("no problem", "no problema", "no worries", "nessun problema", "pas de probleme")
 _YES_PHRASES = (
-    "si", "ok", "okay", "yes", "yep", "yeah", "oui", "ouais", "certo", "certamente", "va bene",
+    "si", "sii", "dacord", "ok", "okay",
+    "yes", "yep", "yeah", "oui", "ouais", "certo", "certamente", "va bene",
     "d accordo", "d accord", "daccord", "bien sur", "volontiers", "sure", "of course", "agreed",
     "perfetto", "perfect", "volentieri", "con piacere", "accetto", "acconsento", "consento",
     "j accepte", "je consens", "je suis d accord", "sono d accordo", "i agree", "i consent",
@@ -368,7 +368,7 @@ _YES_WORDS = _GREETINGS | {
     "si", "ok", "okay", "certo", "certamente", "va", "bene", "benissimo", "d", "accordo",
     "daccordo", "volontieri", "volentieri", "perfetto", "ottimo", "assolutamente", "acconsento",
     "accetto", "autorizzo", "consento", "confermo", "sono", "mi", "me", "tutto", "chiaro", "pure",
-    "procedete", "proceda", "do", "consenso", "mio",
+    "procedete", "proceda", "sii", "dacord", "do", "consenso", "mio",
     "oui", "ouais", "accord", "daccord", "bien", "sur", "tres", "super", "parfait", "j",
     "accepte", "je", "consens", "suis", "c", "est", "bon", "pour", "moi", "avec", "plaisir",
     "tout", "fait", "absolument", "certainement", "volontiers", "allez", "y",
@@ -378,12 +378,15 @@ _YES_WORDS = _GREETINGS | {
 # Phrases with a word that would not be clear on its own. Longer ones first.
 _PLAIN_PHRASES = sorted(
     (
-        *_NOT_A_NO, "certo che si", "direi di si", "ci mancherebbe", "con piacere",
+        *_NOT_A_NO, "certo che si", "aucun souci", "aucun probleme",
+        "buona giornata", "buona serata",
+        "bonne journee", "bonne soiree", "a presto", "a bientot", "have a nice day",
+        "direi di si", "ci mancherebbe", "con piacere",
         "perche no", "pourquoi pas", "why not",
         "senza problemi", "senza problema", "senza dubbio", "senz altro", "sans probleme",
         "sans aucun probleme", "sans aucun doute", "sans souci", "pas de souci",
         "without a doubt", "without any problem",
-        "ho letto", "j ai lu", "i have read it",
+        "ho letto", "l informativa", "j ai lu", "i have read it",
         "al trattamento dei miei dati", "al trattamento dei dati", "potete usare i miei dati",
         "compresi quelli sulla salute", "anche quelli sulla salute", "per il preventivo",
         "le traitement de mes donnees", "au traitement de mes donnees",
@@ -394,104 +397,183 @@ _PLAIN_PHRASES = sorted(
     key=len,
     reverse=True,
 )  # fmt: skip
-_JOINING = {"e", "ed", "et", "and", "ma", "pero", "mais", "but", "allora", "alors", "so"}
-_MONTH = (
-    "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre"
-    "|dicembre|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|decembre"
-    "|january|february|march|april|may|june|july|august|september|october|november|december"
-)
-_PICTURE = (
-    r"\b(?:radio\w*|x ?rays?|xrays?|foto\w*|photos?|pictures?|panoram\w*|lastra|image|immagine)\b"
-)
 _PRICE = re.compile(r"\b(?:quanto|combien|how much)\b")
-_NAME = r"^(?: [^\W\d]+){1,4}$"
-_TREATMENT = (
-    r"\b(?:impiant\w*|implants?|coron[ae]|couronnes?|crowns?|faccett[ae]|facettes?|veneers?"
-    r"|sbiancamento|blanchiment|whitening|dent[ei]|dents?|tooth|teeth|preventivo|devis|quote"
-    r"|prezz[oi]|prix|prices?)\b"
+_JOINING = {"e", "ed", "et", "and", "ma", "pero", "mais", "but", "allora", "alors", "so"}
+_OPEN_END = {"ma", "pero", "mais", "but"}
+_SMALL = set(
+    "il lo la i gli le l un uno una di da del della dei delle al alla per in con mio mia miei mie "
+    "anche ancora les une des du de d au aux pour en mon ma mes aussi encore the a an of for my "
+    "also too yet e et and due tre quattro cinque sei sette otto nove dieci deux trois quatre cinq "
+    "six sept huit neuf dix one two three four five seven eight nine ten".split()
 )
-# How an addition starts, and what it has to be about.
+_MONTH_WORDS = set(
+    "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre "
+    "janvier fevrier mars avril mai juin juillet aout septembre octobre decembre january february "
+    "march april may june july august september october november december".split()
+)
+_DAYS = _MONTH_WORDS | set(
+    "domani demain tomorrow settimana semaine week mese mois month prossimo prossima prochain "
+    "prochaine next inizio fine meta debut fin beginning end mid dal alla from to".split()
+)
+_PICTURES = set(
+    "radiografia radiografie radio radios radiographie radiographies xray xrays x ray rays foto "
+    "photo photos picture pictures panoramica panoramique panoramic lastra lastre image "
+    "immagine".split()
+)
+_TREATMENTS = set(
+    "impianto impianti implant implants corona corone couronne couronnes crown crowns faccetta "
+    "faccette facette facettes veneer veneers sbiancamento blanchiment whitening dente denti dent "
+    "dents tooth teeth preventivo devis quote titanio titane titanium zirconio zircone zirconia "
+    "ceramica ceramique ceramic capsula capsule".split()
+)
+_COSTS = set(
+    "quanto combien how much prezzo prix price costa costano costerebbe viene vengono coute "
+    "coutent ca cela cost costs is are does do it est".split()
+)
+# How an addition starts, the words it may go on with, and the words of which it needs one.
+# Every word has to be known: "vorrei un impianto lasciatemi in pace" is not understood.
 _ADDITIONS = tuple(
-    (re.compile(start + r"\b"), re.compile(about))
-    for start, about in (
-        (r"(?:mi chiamo|il mio nome e|je m appelle|mon nom est|my name is)", _NAME),
-        (r"(?:(?:vorrei sapere|je voudrais savoir|i would like to know|i d like to know) "
-         r"(?:il prezzo|le prix|the price|quanto|combien|how much)"
-         r"|quanto|combien|how much|c est combien|qual e il prezzo|quel est le prix)", ""),
-        (r"(?:non (?:ho|abbiamo)|je n ai|on n a|nous n avons|i (?:don t|dont|do not) have"
-         r"|i haven t)", _PICTURE),
-        (r"(?:ecco|(?:vi |le |ti )?(?:mando|invio|allego)|j envoie|je vous envoie|voici|i send"
-         r"|i ll send|i will send|here is|here s)", _PICTURE),
-        (r"(?:vorrei|voglio|mi serv\w+|ho bisogno|je voudrais|je veux|j aimerais|j ai besoin"
-         r"|i want|i need|i would like|i d like)", _TREATMENT),
-        (r"(?:vengo|arrivo|vorrei venire|posso venire|je viens|j arrive|je voudrais venir"
-         r"|je peux venir|je viendrai|i will come|i ll come|i can come|i d like to come"
-         r"|i would like to come)", rf"\b(?:{_MONTH}|\d+)\b"),
+    (tuple(tuple(start.split()) for start in starts.split("|")), needed, needed | more | _SMALL)
+    for starts, needed, more in (
+        (
+            "quanto|combien|how much|c est combien|qual e il prezzo|quel est le prix"
+            "|vorrei sapere|je voudrais savoir|i would like to know|i d like to know",
+            _COSTS,
+            _TREATMENTS,
+        ),
+        (
+            "non ho|non abbiamo|je n ai pas|on n a pas|nous n avons pas|i don t have|i dont have"
+            "|i do not have|i haven t",
+            _PICTURES,
+            {"got", "qui", "ici", "here"},
+        ),
+        (
+            "ecco|mando|vi mando|le mando|ti mando|invio|vi invio|le invio|allego|j envoie"
+            "|je vous envoie|voici|i send|i ll send|i will send|here is|here s",
+            _PICTURES,
+            _DAYS | {"subito", "you", "qui", "ici", "here"},
+        ),
+        (
+            "vorrei|voglio|mi serve|mi servono|ho bisogno|je voudrais|je veux|j aimerais"
+            "|j ai besoin|i want|i need|i would like|i d like",
+            _TREATMENTS,
+            _DAYS,
+        ),
+        (
+            "vengo|arrivo|vorrei venire|posso venire|je viens|j arrive|je voudrais venir"
+            "|je peux venir|je viendrai|i will come|i ll come|i can come|i d like to come"
+            "|i would like to come",
+            _DAYS,
+            set(),
+        ),
     )
-)  # fmt: skip
-# Never part of a harmless addition: conditions, wishes about the data, a second thought.
-_NOT_HARMLESS = re.compile(
-    r"\b(?:se|if|only|solo|soltanto|solamente|seulement|uniquement|unless|except|sauf|tranne"
-    r"|salvo|dopo|poi|after\w*|apres|ensuite|prima|before|first|avant|abord|until|finche|tant"
-    r"|purche|pourvu|provided|long|moment|che|que|qu|chi|qui|who|that|perche|pourquoi|why"
-    r"|never|jamais|nothing|rien|niente|without|sans|senza|personne|nessuno|nobody"
-    r"|(?:dat[io]|donnee|data|info|riserv|reserv|condi[tz]|confiden|priva|secret|segret|anoni"
-    r"|gard|conserv|cancell|elimin|supprim|effac|delet|eras|stor|keep|shar|condivi|partag)\w*)\b"
+)
+_NAME_STARTS = tuple(
+    tuple(start.split())
+    for start in ("mi chiamo|il mio nome e|je m appelle|mon nom est|my name is").split("|")
+)
+# After a first name, these are the start of a sentence and no family name.
+_NO_NAME = re.compile(
+    r"(?:lascia|laiss|smett|arret|cancel|annul|rifiut|refus|richiam|rappel|contatt|contact"
+    r"|telefon|scriv|ecriv|donnee|priva|decid)\w*"
+    r"|(?:basta|stop|leave|call|chiamat\w*|write|dat[aio]|solo|only|seulement|non|no|not|pas|ne"
+    r"|se|if|si|che|que|who|chi|qui|poi|dopo|after|prima|before|avant|senza|sans|without|per)"
 )
 
 
-def _is_addition(part: str) -> bool:
-    for start, about in _ADDITIONS:
-        if found := start.match(part):
-            rest = part[found.end() :]
-            if len(rest.split()) <= 12 and about.search(rest) and not _NOT_HARMLESS.search(rest):
-                return True
+def _is_addition(tokens: list[str], capitals: list[bool]) -> bool:
+    for start in _NAME_STARTS:
+        if tuple(tokens[: len(start)]) == start:
+            name, big = tokens[len(start) :], capitals[len(start) :]
+            if any(_NO_NAME.fullmatch(word) or word in _JOINING for word in name):
+                return False
+            return 1 <= len(name) <= 2 or (len(name) in (3, 4) and all(big))
+    for starts, needed, allowed in _ADDITIONS:
+        for start in starts:
+            if tuple(tokens[: len(start)]) == start:
+                rest = tokens[len(start) :]
+                known = all(word in allowed or word.isdigit() for word in rest)
+                about = any(word in needed for word in (rest if needed is not _COSTS else tokens))
+                if known and (about or (needed is _DAYS and any(w.isdigit() for w in rest))):
+                    return True
     return False
 
 
-@lru_cache(maxsize=2048)
-def _understood(tokens: tuple[str, ...]) -> bool | None:
-    """True for a plain yes, False for something harmless that is no yes, None when any of it
-    is not understood."""
-    if set(tokens) <= _GREETINGS:
-        return False
-    part = " ".join(tokens)
-    plain = f" {part} "
-    for phrase in _PLAIN_PHRASES:
-        plain = plain.replace(f" {phrase} ", "  ")
-    if set(plain.split()) <= _YES_WORDS:
-        return _has(f" {part} ", _YES_PHRASES)
-    if _is_addition(part):
-        return False
-    for place in range(1, len(tokens)):
-        joined = tokens[place] in _JOINING
-        if joined or _is_addition(" ".join(tokens[place:])):
-            left = _understood(tokens[:place])
-            right = _understood(tokens[place + joined :])
-            if left is not None and right is not None:
-                return left or right
-    return None
+def _meaning(tokens: list[str], capitals: list[bool]) -> bool | None:
+    """True for a plain yes, False for something harmless that is no yes, None when a word is
+    not understood. Looks for a way to cut the words into known pieces, from left to right."""
+    best: list[bool | None] = [False] + [None] * len(tokens)
+    for end in range(1, len(tokens) + 1):
+        for start in range(end):
+            if best[start] is None or best[end]:
+                continue
+            piece = tokens[start:end]
+            if len(piece) == 1 and piece[0] in _JOINING:
+                found = False
+            elif _is_addition(piece, capitals[start:end]):
+                found = False
+            else:
+                part = f" {' '.join(piece)} "
+                plain = part
+                for phrase in _PLAIN_PHRASES:
+                    plain = plain.replace(f" {phrase} ", "  ")
+                if not set(plain.split()) <= _YES_WORDS:
+                    continue
+                found = _has(part, _YES_PHRASES)
+            best[end] = bool(best[start] or found or best[end])
+    return best[-1]
 
 
 def says_yes(text: str) -> bool:
-    """A clear yes, and nothing in the message that is not understood: "Sì, ma quanto costa?"
+    """A clear yes, and no word in the message that is not understood: "Sì, ma quanto costa?"
     counts, "Sì, ma prima voglio sapere…" does not."""
-    if len(text) > 400 or says_no(text):
+    if len(text) > 400 or len(text.split()) > 40 or says_no(text):
         return False
+    text = re.sub(r"(\w)\1{2,}", r"\1", text)  # "sììììì"
     yes = asked = False
     for part, end in re.findall(r"([^.,;:!?\n()]+)([.,;:!?\n()]*)", text):
-        tokens = tuple(normalise(part).split())
-        if len(tokens) > 1 and tokens[0] in _JOINING:
-            tokens = tokens[1:]
-        meaning = _understood(tokens)
-        _understood.cache_clear()  # what patients write is not kept in memory
-        if meaning is None:
-            return False
+        words = [(token, raw[:1].isupper()) for raw in part.split() for token in _tokens(raw)]
+        meaning = _meaning([token for token, _ in words], [big for _, big in words])
+        if meaning is None or (words and words[-1][0] in _OPEN_END):
+            return False  # "sì, però..." is a hesitation
         question = "?" in end
         if meaning and (asked or (question and not _PRICE.search(normalise(part)))):
             return False  # "ok?" asks, and "quanto costa? perfetto" is about the price
         yes, asked = yes or meaning, asked or question
     return yes
+
+
+def _tokens(raw: str) -> list[str]:
+    return normalise(raw).split()
+
+
+_TAKES_BACK = (
+    "anzi no", "ritiro il consenso", "ritiro il mio consenso", "revoco", "ho cambiato idea",
+    "ci ho ripensato", "non acconsento", "non sono piu d accordo", "non do il consenso",
+    "je retire", "j ai change d avis", "finalement non", "en fait non", "je ne consens pas",
+    "je ne suis plus d accord", "je ne suis pas d accord", "i withdraw", "changed my mind",
+    "actually no", "i do not consent", "i don t consent", "cancellate i miei dati",
+    "cancellate tutto", "supprimez mes donnees", "effacez mes donnees", "effacez tout",
+    "supprimez tout", "delete my data", "delete everything",
+)  # fmt: skip
+_TO_THE_CLINIC = re.compile(
+    r"\b(?:gardez|conservez|partagez|supprimez|effacez|transmettez|vendez|condivid(?:ete|iate)"
+    r"|conserv(?:ate|iate)|tenete|cancell(?:ate|iate)|elimin(?:ate|iate)|vend(?:ete|iate)"
+    r"|trasmett(?:ete|iate)|delete|share|keep|store|sell|dati|donnees|data)\b"
+)
+_LIMIT = re.compile(
+    r"\b(?:non|ne|pas|not|don|never|solo|soltanto|seulement|uniquement|only|unless|condizione"
+    r"|condition|patto|reserve|riserva|purche|pourvu)\b"
+)
+
+
+def takes_consent_back(text: str) -> bool:
+    """After a yes: the patient takes it back, or sets a limit on their data. Then the consent is
+    cleared and a person reads the message."""
+    plain = normalise(text[:4000])
+    if _has(f" {plain} ", _TAKES_BACK):
+        return True
+    return bool(_TO_THE_CLINIC.search(plain) and _LIMIT.search(plain))
 
 
 # ---------------------------------------------------------------------------------------------
